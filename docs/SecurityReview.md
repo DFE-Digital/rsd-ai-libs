@@ -40,7 +40,6 @@ a tool's description can name your systems.
 | Each agent version                                               | **Yes**                                   | Its full instructions (the system prompt file), every tool's name, description and argument schema (including MCP servers'), its output schema, description, model and guardrail | Until deleted. **Old versions are never pruned unless `KeepLatestVersions` is set**; pinned versions are always kept |
 | An ephemeral agent (`IsManagedAgent: false`)                     | **Yes**, for the run                      | The same as a version                                                                                                                                                            | Deleted after the run; if that fails, until `DeleteOrphanedEphemeralAgentsAsync` removes it                          |
 | A judge agent (Evaluation, on a model connection)                | **Yes**                                   | The evaluator's instructions; never a run's content                                                                                                                              | Until deleted                                                                                                        |
-| Release-gate answers, with Evaluation's `PublishToFoundry: true` | **Yes**                                   | Each test case's **prompt, evidence and answer**, in a Foundry evaluation run                                                                                                    | Until the evaluation is deleted                                                                                      |
 | Guardrails and blocklists (Guardrails' `ApplyAsync`)             | **Yes**, in the Foundry resource          | The filter settings and **every blocklist term and pattern**                                                                                                                     | Until deleted                                                                                                        |
 
 **Outside the library:** Microsoft's own handling of what's sent to a model, e.g. abuse monitoring, follows your Azure
@@ -51,7 +50,7 @@ agreement, not these settings. Check it for your data.
 - System prompts and tool descriptions hold nothing you couldn't store in the Foundry project, e.g. no personal data or
   secrets.
 - `KeepLatestVersions` is set (e.g. 3), unless every past version should be kept.
-- `PublishToFoundry` is on only if the release-gate test cases may be stored in the project: use synthetic data in them.
+- Quality gate test data is made up: its reports keep each answer, with the case's `sensitive` values masked.
 - Blocklists hold no sensitive terms you can't store in the resource. The Guardrails package says to load them from Key
   Vault, but `ApplyAsync` still writes them to the resource.
 
@@ -69,7 +68,7 @@ agreement, not these settings. Check it for your data.
 **Check in your deployment:**
 
 - The Foundry identity is a managed identity, or a service principal whose secret is in Key Vault, with **Foundry User on
-  the project** only. The resource scope is needed only for Evaluation's `PublishToFoundry`.
+  the project** only.
 - Foundry keeps no responses for the app's runs: after a test run, the project shows no stored response or conversation.
 - **Shared projects:** anyone with Foundry User on the project can create versions of your agents. Pin production
   versions, and turn on `EnableDriftDetection` (off by default) so a changed version is reported.
@@ -96,7 +95,7 @@ Used when `ExternallyManagedAgents:Endpoint` is set: agents a central team provi
 - Which identity is really used. If neither credential is set, it's this app's Foundry identity: it then needs Foundry User
   on the central project, and nothing on that resource.
 - The central project's agent versions carry a guardrail. Ask its owners for evidence; this app can't check it.
-- Versions are pinned. An agent following `latest` takes the central team's next version without your release gate.
+- Versions are pinned. An agent following `latest` takes the central team's next version without your quality gate.
 - Sending prompts and evidence to that project is allowed for your data: same tenant, region and data-processing terms.
 
 **Evidence:** the credential in use and its roles on both projects; the central agents' guardrail; the pinned versions.
@@ -141,14 +140,14 @@ refused by the server; the egress logs.
 
 - Decide `FailWhenUnreachable` for production. On, the app never runs without its guardrail confirmed, but an Azure outage
   stops new instances starting.
-- A real block is reported as one: run the release gate's `guardrail/` cases against the deployed agents, and check
+- A real block is reported as one: run the quality gate's attacks (`attacks.json`), and check
   `dfe.ai_agents.guardrail.blocks` counts them.
 - Microsoft lists agent guardrails as preview. Recheck the blocks after Foundry changes.
 - For a model behind your own gateway, no Foundry guardrail runs. Check the gateway's own policy, and that its real block
   responses match `GatewayGuardrailErrors`.
 - Only the provisioning job holds Cognitive Services Contributor.
 
-**Evidence:** the release gate's report with its guardrail section; the role assignments on the Foundry resource.
+**Evidence:** the quality gate's report, with its attacks; the role assignments on the Foundry resource.
 
 ## 5. Prompt Shields
 
@@ -183,13 +182,13 @@ Used when `ScanPrompts`, `ScanEvidence` or `ScanToolOutput` is on. For indirect 
 
 **Check in your deployment:**
 
-- Release-gate cases cover your own injection risks, e.g. instructions planted in your search index.
+- Quality gate attacks cover your own injection risks, e.g. instructions planted in your search index.
 - Your page shows answers without re-enabling raw HTML.
 - **Links stay:** a link with a full `https` address in an answer is kept, as web search sources need it. Injected
   evidence could make the model write a misleading one. Decide whether your page shows where links go, or opens them with
   a warning.
 
-**Evidence:** the release gate's report; a review of how your page renders answers.
+**Evidence:** the quality gate's report; a review of how your page renders answers.
 
 ### Streamed answers
 
@@ -266,13 +265,13 @@ block, a Prompt Shields block, and non-zero token and cost metrics. Keep the res
 | 3.3 | Tools that change data need approval                                                                                             | `ToolsRequiringApproval`, or server control |            |
 | 3.4 | MCP tokens reach only their server                                                                                               | Egress logs; Foundry traces                 |            |
 | 4.1 | `FailWhenUnreachable` decided for production                                                                                     | Settings                                    |            |
-| 4.2 | Real guardrail blocks are reported as blocks                                                                                     | Release gate report; block metric           |            |
+| 4.2 | Real guardrail blocks are reported as blocks                                                                                     | Quality gate report; block metric           |            |
 | 4.3 | A gateway model's own policy is checked, and `GatewayGuardrailErrors` matches it                                                 | Gateway policy; a real block                |            |
 | 4.4 | Only the provisioning job holds Cognitive Services Contributor                                                                   | Role assignments                            |            |
 | 5.1 | `ScanEvidence` and, with tools, `ScanToolOutput` are on, or their absence is accepted                                            | Settings                                    |            |
 | 5.2 | Planted instructions are blocked; a missing role fails runs                                                                      | Test runs                                   |            |
 | 5.3 | The Content Safety region is acceptable                                                                                          | Resource location                           |            |
-| 6.1 | Release-gate cases cover your injection risks                                                                                    | Release gate report                         |            |
+| 6.1 | Quality gate attacks cover your injection risks                                                                                  | Quality gate report                         |            |
 | 6.2 | Your page renders answers safely, including links                                                                                | Page review                                 |            |
 | 6.3 | A streamed answer that fails, times out or is blocked is removed from the page                                                   | Page tests                                  |            |
 | 6.4 | The content filter doesn't filter streamed text after sending it                                                                 | Content filter setting                      |            |
@@ -288,5 +287,5 @@ block, a Prompt Shields block, and non-zero token and cost metrics. Keep the res
 - Anyone with Foundry User on a shared project can create versions of your agents.
 - Without its own credential, another project is called with this app's Foundry identity.
 - Logs can carry content from exception messages.
-- Agent definitions, published release-gate answers and blocklists are stored in Foundry; only run history isn't.
+- Agent definitions and blocklists are stored in Foundry; only run history isn't.
 - A streamed answer is shown before it's checked: the page, not the library, must remove it when the stream fails.

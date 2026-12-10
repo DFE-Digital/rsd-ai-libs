@@ -3,6 +3,22 @@
 Hooks for the [UK Government AI Playbook](https://www.gov.uk/government/publications/ai-playbook-for-the-uk-government).
 Your app owns the decisions, the user interface, the DPIA and the ATRS record.
 
+## How the Playbook's principles are met
+
+For assurance reviewers. Developers don't need this to write tests: testing needs only
+[rubrics](QualityGate.md).
+
+| Principle | Rubric tests | Runtime protections | Your service must still |
+| --- | --- | --- | --- |
+| 1. Know AI's limits | `accuracy`, `completeness`, `transparency` | Required citations | Tell users what the tool can't do |
+| 2. Lawful, ethical and responsible | `neutrality`, including the gap between groups; `privacy` | Personal data removed before the model sees it; nothing sensitive in telemetry; no run history stored in Foundry ([what is stored](SecurityReview.md#what-foundry-stores)) | Complete a DPIA and equality impact assessment |
+| 3. Secure | `privacy`, including attacks | Entra ID only; tools denied by default; evidence fenced against prompt injection; model HTML shown as text; guardrails checked at startup | Threat model and Secure by Design review ([checklist](SecurityReview.md)) |
+| 4. Meaningful human control | | Approval before tools that change things; every answer traceable by run ID | Decide which decisions a person reviews, label AI answers, and collect users' feedback |
+| 5. Full life cycle | Every release tested against a baseline; [sign-offs](QualityGate.md#sign-offs) | Agent versions and pins, drift warnings, live quality scores | Plan ownership, model upgrades and retirement |
+| 6. Right tool | `relevance`, `readability` | Token and cost metrics per app and agent; cost caps per run | Show AI beats a simpler option |
+| 7. Open and collaborative | Reports trace the model, prompts, rubrics and test data | Open source; OpenTelemetry standard names | Publish an ATRS record |
+| 8–10. Commercial, skills, policy | | Quota and concurrency limits; readmes | Contracts, training, DfE AI governance |
+
 ## Every model call goes through a model connection
 
 Put `DefaultModel` on a connection you control, e.g. an API Management gateway with content safety, and every model
@@ -69,10 +85,10 @@ agents.AddRedactor(new PatternRedactor(new Dictionary<string, string>
 Each `AgentResult` has a `RunId` and `CompletedAt` (on the trace as `dfe.ai_agents.run_id`). Use them to label answers
 as AI-generated, save an audit record from an `IAgentRunObserver`, and store user feedback against the run.
 
-For fairness, give release-gate test cases a `group` (e.g. `"special-schools"`) and set `MaxGroupGap`.
+## Releases are tested against rubrics
 
-## Releases are decided against the principles
-
-`AddResponsibleAiQualityGate()` decides each release from evidence filed under the six Responsible AI principles, with
-a risk-based policy, risk acceptances and human attestations (e.g. the DPIA), and an auditable report. See the
-[quality gate guide](QualityGate.md).
+Each agent's answers are graded against rubrics: lists of pass or fail criteria for accuracy, completeness,
+relevance, neutrality, readability, privacy and transparency. People's sign-offs, such as the DPIA, are recorded
+before release. For
+fairness, give test cases a `group` (e.g. `"special"`), so no group does worse than another. See
+[Quality gate](QualityGate.md).

@@ -11,7 +11,7 @@ public sealed class EvaluationSettings
     /// </summary>
     public string? JudgeModel { get; set; }
 
-    /// <summary>The share of live runs scored in the background, from 0 to 1. 0 scores only release-gate tests.</summary>
+    /// <summary>The share of live runs scored in the background, from 0 to 1. 0 turns live scoring off.</summary>
     public double SampleRate { get; set; } = 0.05;
 
     /// <summary><see cref="JudgeModel"/>, or the default model agents use.</summary>

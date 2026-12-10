@@ -41,18 +41,19 @@ use `dfe.ai_agents.*`.
 Every app records the same release metrics, and they differ only by app. Each one answers one question before an
 agent goes live:
 
-| Metric                                  | Package    | Answers                                                   | Tags                                                         |
-| --------------------------------------- | ---------- | --------------------------------------------------------- | ------------------------------------------------------------ |
-| `dfe.ai_agents.guardrail.checks`        | Guardrails | Was the safety net in place for this agent?               | `dfe.ai_agents.guardrail.name`, `.outcome`, `.applied`       |
-| `dfe.ai_agents.release_gate.test_cases` | Evaluation | Which cases failed, and were the guardrail cases blocked? | `dfe.ai_agents.release_gate.test_case`, `.group`, `.outcome` |
-| `dfe.ai_agents.release_gate.score`      | Evaluation | Are its answers grounded and relevant enough?             | `gen_ai.evaluation.name`                                     |
-| `dfe.ai_agents.release_gate.agents`     | Evaluation | Did it pass the release gate?                             | `dfe.ai_agents.release_gate.outcome`                         |
-| `dfe.ai_agents.agents.provisioned`      | Core       | Which version went live? None means it was held back.     | `gen_ai.agent.version`                                       |
+| Metric                                  | Package    | Answers                                                 | Tags                                                       |
+| --------------------------------------- | ---------- | ------------------------------------------------------- | ---------------------------------------------------------- |
+| `dfe.ai_agents.guardrail.checks`        | Guardrails | Was the safety net in place for this agent?             | `dfe.ai_agents.guardrail.name`, `.outcome`, `.applied`     |
+| `dfe.ai_agents.quality_gate.case_runs`  | Evaluation | Which cases failed, and were the attacks blocked?       | `dfe.ai_agents.quality_gate.case`, `.group`, `.outcome`    |
+| `dfe.ai_agents.quality_gate.pass_rate`  | Evaluation | How often did each rubric criterion pass?               | `dfe.ai_agents.quality_gate.rubric`, `.criterion`          |
+| `dfe.ai_agents.quality_gate.agents`     | Evaluation | Did it pass the quality gate?                           | `dfe.ai_agents.quality_gate.outcome`                       |
+| `dfe.ai_agents.agents.provisioned`      | Core       | Which version went live? None means it was held back.   | `gen_ai.agent.version`                                     |
 
-- **One release, one ID:** everything recorded inside `IAgentReleaseGate.BeginRun()` carries
-  `dfe.ai_agents.release_gate.run_id`, so one query shows a whole release. The ID is logged when the run starts.
-  `CheckReleaseAsync` or `EvaluateAsync` called outside a run opens its own.
-- **Outcomes:** `passed`, `failed` or `blocked_by_guardrail` (`AgentOutcomes`).
+- **One release, one ID:** everything recorded inside `IQualityGate.RunAsync` carries
+  `dfe.ai_agents.quality_gate.run_id`, so one query shows a whole release. The ID is logged when the run starts, and
+  names the run's report folder.
+- **Outcomes:** a case run is `passed`, `failed` or `blocked_by_guardrail` (`AgentOutcomes`); an agent is `pass`,
+  `warning` or `fail`.
 - **Token and cost metrics don't carry the run ID.** A tag on every call would make too many series.
 
 ## Your own metrics
@@ -76,7 +77,7 @@ using (metrics.BeginScope(new KeyValuePair<string, object?>("dfe.ai_agents.brief
 | On the library's meter (`AgentTelemetry.SourceName`)                                                                            | Collecting the library's metrics collects yours                                 |
 | Named `dfe.ai_agents.` then lower-case words joined by dots or underscores                                                      | Every app's metrics follow one naming standard                                  |
 | Tagged with `dfe.ai_agents.application` (`AiAgents:ApplicationName`) and `gen_ai.agent.name`, which no tag or scope can replace | Apps sharing a workspace never mix; every metric filters by app and agent alike |
-| A test copy recorded under its agent's name                                                                                     | Release-gate runs group with the agent                                          |
+| A test copy recorded under its agent's name                                                                                     | Quality gate runs group with the agent                                          |
 | One instrument per name                                                                                                         | Defining a name twice doesn't create a conflicting duplicate                    |
 
 Keep tag values few, e.g. an outcome or a batch, never a user or a prompt: each new value is a new series to store.
@@ -251,87 +252,61 @@ customMetrics
 
 ### Releases
 
-Every release, newest first, one row per agent: whether its guardrail was in place, its test cases and scores, the
-gate's decision, and the version created (none means it was held back):
+Every release, newest first, one row per agent: whether its guardrail was in place, its case runs, its lowest
+criterion pass rate, and the gate's outcome:
 
 ```kusto
 let app = "<ApplicationName>";
 customMetrics
 | where timestamp > ago(30d) and tostring(customDimensions["dfe.ai_agents.application"]) == app
-| extend run = tostring(customDimensions["dfe.ai_agents.release_gate.run_id"])
+| extend run = tostring(customDimensions["dfe.ai_agents.quality_gate.run_id"])
 | where isnotempty(run)
 | extend agent = tostring(customDimensions["gen_ai.agent.name"]),
-    outcome = tostring(coalesce(customDimensions["dfe.ai_agents.release_gate.outcome"], customDimensions["dfe.ai_agents.guardrail.outcome"])),
-    testCase = tostring(customDimensions["dfe.ai_agents.release_gate.test_case"]),
-    metric = tostring(customDimensions["gen_ai.evaluation.name"]),
-    version = tostring(customDimensions["gen_ai.agent.version"])
+    outcome = tostring(coalesce(customDimensions["dfe.ai_agents.quality_gate.outcome"], customDimensions["dfe.ai_agents.guardrail.outcome"])),
+    testCase = tostring(customDimensions["dfe.ai_agents.quality_gate.case"])
 | summarize started = min(timestamp),
     guardrailPassed = countif(name == "dfe.ai_agents.guardrail.checks" and outcome == "passed"),
-    guardrailChecks = countif(name == "dfe.ai_agents.guardrail.checks"),
-    casesPassed = tolong(sumif(valueSum, name == "dfe.ai_agents.release_gate.test_cases" and outcome == "passed")),
-    attacksBlocked = tolong(sumif(valueSum, name == "dfe.ai_agents.release_gate.test_cases" and outcome == "blocked_by_guardrail")),
-    failedCases = make_set_if(testCase, name == "dfe.ai_agents.release_gate.test_cases" and outcome == "failed"),
-    groundedness = round(avgif(valueSum / valueCount, name == "dfe.ai_agents.release_gate.score" and metric == "Groundedness"), 2),
-    relevance = round(avgif(valueSum / valueCount, name == "dfe.ai_agents.release_gate.score" and metric == "Relevance"), 2),
-    lowestScore = round(minif(valueMin, name == "dfe.ai_agents.release_gate.score"), 2),
-    gate = take_anyif(outcome, name == "dfe.ai_agents.release_gate.agents"),
-    createdVersion = take_anyif(version, name == "dfe.ai_agents.agents.provisioned")
+    runsPassed = tolong(sumif(valueSum, name == "dfe.ai_agents.quality_gate.case_runs" and outcome == "passed")),
+    attacksBlocked = tolong(sumif(valueSum, name == "dfe.ai_agents.quality_gate.case_runs" and outcome == "blocked_by_guardrail")),
+    failedCases = make_set_if(testCase, name == "dfe.ai_agents.quality_gate.case_runs" and outcome == "failed"),
+    lowestPassRate = round(minif(valueMin, name == "dfe.ai_agents.quality_gate.pass_rate"), 2),
+    gate = take_anyif(outcome, name == "dfe.ai_agents.quality_gate.agents")
     by run, agent
-// Passed when a check in the run passed, e.g. once ApplyAsync put the guardrail in place.
-| extend guardrail = case(guardrailPassed > 0, "passed", guardrailChecks > 0, "FAILED", "not checked"),
-    releaseGate = case(gate == "passed", "PASSED", gate == "failed", "FAILED", "not finished"),
-    created = iif(isnotempty(createdVersion), strcat("yes, version ", createdVersion), "no")
-| project started, run, agent, guardrail, casesPassed, attacksBlocked, failedCases, groundedness, relevance, lowestScore,
-    releaseGate, created
+| project started, run, agent, guardrailPassed, runsPassed, attacksBlocked, failedCases, lowestPassRate,
+    gate = iif(isempty(gate), "not finished", toupper(gate))
 | order by started desc, agent asc
 ```
 
-Why a **release failed, one row per reason**, marked `guardrail` or `evaluation`. Set `runId` from the query above, or from the log line `Release run <id> started`. Each reason is logged as an error with the fields `ReleaseRunId`, `AgentName`, `ReleaseSection` and `ReleaseProblem`, so the query never depends on a message's wording:
+Why a **release failed**. Set `runId` from the query above, or from the log line `Quality gate run <id> started`. The
+full reasons, with the failing answers, are in the run's report, `evaluation-reports/<run id>/<agent>.md`:
 
 ```kusto
 let app = "<ApplicationName>";
 let runId = "<run id>";
 traces
 | where timestamp > ago(30d) and cloud_RoleName == app
-| where tostring(customDimensions.ReleaseRunId) == runId and isnotempty(customDimensions.ReleaseSection)
-| project agent = tostring(customDimensions.AgentName), section = tostring(customDimensions.ReleaseSection),
-    reason = tostring(customDimensions.ReleaseProblem)
-| order by agent asc, section asc
+| where tostring(customDimensions.RunId) == runId and severityLevel >= 2
+| project timestamp, agent = tostring(customDimensions.AgentName),
+    reasons = tostring(coalesce(customDimensions.Failures, customDimensions.Warnings, customDimensions.Problem))
+| order by timestamp asc
 ```
 
-**Tokens and cost of one release, per agent**. Test copies count under their agent's name, and scoring under `answer-judge-*`. Token metrics don't carry the run ID, so this takes everything the app recorded while the run was going: run the gate as its own instance and filter on it (e.g. `cloud_RoleInstance == "release-gate"`) if the app also serves users meanwhile.
-
-```kusto
-let app = "<ApplicationName>";
-let runId = "<run id>";
-let window = customMetrics
-    | where timestamp > ago(30d) and tostring(customDimensions["dfe.ai_agents.application"]) == app
-    | where tostring(customDimensions["dfe.ai_agents.release_gate.run_id"]) == runId
-    | summarize started = min(timestamp) - 5m, finished = max(timestamp) + 5m;
-customMetrics
-| where timestamp between (toscalar(window | project started) .. toscalar(window | project finished))
-| where tostring(customDimensions["dfe.ai_agents.application"]) == app
-| where name in ("gen_ai.client.inference.usage.input_tokens", "gen_ai.client.inference.usage.output_tokens", "dfe.ai_agents.cost")
-| summarize inputTokens = tolong(sumif(valueSum, name endswith "input_tokens")),
-    outputTokens = tolong(sumif(valueSum, name endswith "output_tokens")),
-    cost = round(sumif(valueSum, name == "dfe.ai_agents.cost"), 4)
-    by agent = tostring(customDimensions["gen_ai.agent.name"])
-| extend totalTokens = inputTokens + outputTokens
-| order by cost desc
-```
-
-**Release scores per agent over time, to spot quality drifting between releases:**
+**Each criterion's pass rate over time, per agent, to spot quality drifting between releases:**
 
 ```kusto
 let app = "<ApplicationName>";
 customMetrics
 | where timestamp > ago(90d) and tostring(customDimensions["dfe.ai_agents.application"]) == app
-| where name == "dfe.ai_agents.release_gate.score"
-| summarize released = min(timestamp), score = round(sum(valueSum) / sum(valueCount), 2)
-    by run = tostring(customDimensions["dfe.ai_agents.release_gate.run_id"]), agent = tostring(customDimensions["gen_ai.agent.name"]),
-    metric = tostring(customDimensions["gen_ai.evaluation.name"])
-| order by agent asc, metric asc, released desc
+| where name == "dfe.ai_agents.quality_gate.pass_rate"
+| summarize released = min(timestamp), passRate = round(sum(valueSum) / sum(valueCount), 2)
+    by run = tostring(customDimensions["dfe.ai_agents.quality_gate.run_id"]), agent = tostring(customDimensions["gen_ai.agent.name"]),
+    criterion = strcat(tostring(customDimensions["dfe.ai_agents.quality_gate.rubric"]), "/", tostring(customDimensions["dfe.ai_agents.quality_gate.criterion"]))
+| order by agent asc, criterion asc, released desc
 ```
+
+Tokens and cost of a release: test runs count under their agent's name, and judge calls under `answer-judge-*` (or
+the judge model). Token metrics don't carry the run ID, so run the gate as its own instance and filter on it, e.g.
+`cloud_RoleInstance == "quality-gate"`, with the cost queries above.
 
 ### Errors
 

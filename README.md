@@ -11,7 +11,7 @@ and versions are stored in Foundry.
 | `GovUK.Dfe.AI.Agents`            | Core: define, version and run agents          | [readme](src/GovUK.Dfe.AI.Agents/Readme.md)            |
 | `GovUK.Dfe.AI.Agents.Mcp`        | Tools from your own MCP servers               | [readme](src/GovUK.Dfe.AI.Agents.Mcp/Readme.md)        |
 | `GovUK.Dfe.AI.Agents.AISearch`   | Evidence from Azure AI Search, with citations | [readme](src/GovUK.Dfe.AI.Agents.AISearch/Readme.md)   |
-| `GovUK.Dfe.AI.Agents.Evaluation` | A judge model that scores answers, and the Responsible AI release gate | [readme](src/GovUK.Dfe.AI.Agents.Evaluation/Readme.md) |
+| `GovUK.Dfe.AI.Agents.Evaluation` | The quality gate that tests agents against rubrics, and live answer scoring | [readme](src/GovUK.Dfe.AI.Agents.Evaluation/Readme.md) |
 | `GovUK.Dfe.AI.Agents.Guardrails` | Foundry guardrails on your models or agents   | [readme](src/GovUK.Dfe.AI.Agents.Guardrails/Readme.md) |
 
 Install core plus only the add-ons you need. Each package is released, and can be upgraded, on its own.
@@ -49,29 +49,15 @@ Guides that cover every package:
 | [Limits](docs/Limits.md)                  | The limits a run works within, set by the library and by Azure AI Foundry                      |
 | [Settings](docs/Settings.md)              | Every `AiAgents` setting in the core package, with its default                                 |
 | [Responsible AI](docs/ResponsibleAI.md)   | How the library supports the UK Government AI Playbook                                         |
-| [Quality gate](docs/QualityGate.md)       | The Responsible AI release standard: checks by principle, the Pass/Warning/Fail decision, policy, CI/CD |
-| [Test cases](docs/TestCases.md)         | How to write an agent's test cases: an example file for each principle, and every field |
+| [Quality gate](docs/QualityGate.md) | **Everything to test an agent:** test data, cases, rubrics, examples, the result, CI/CD |
 | [Security review](docs/SecurityReview.md) | Each trust boundary, what to check in your deployment, and a sign-off checklist                |
 
 ## UK Government AI Playbook
 
 How the libraries help meet the
 [AI Playbook for the UK Government](https://www.gov.uk/government/publications/ai-playbook-for-the-uk-government), and
-what stays with the service team:
-
-| Principle                        | The libraries provide                                                                                                                                    | Your service must still                                                                |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| 1. Know AI's limits              | Answer checks, required citations, a release gate                                                                                                        | Tell users what the tool can't do                                                      |
-| 2. Lawful and ethical            | Personal data redaction; nothing sensitive in telemetry; no run history stored in Foundry ([what is stored](docs/SecurityReview.md#what-foundry-stores)) | Complete a DPIA and equality impact assessment                                         |
-| 3. Secure                        | Entra ID only; tools denied by default; evidence fenced against prompt injection; model HTML shown as text; guardrails checked at startup                | Threat model and Secure by Design review ([checklist](docs/SecurityReview.md))         |
-| 4. Meaningful human control      | Approval before tools that change things; every answer traceable by run ID                                                                               | Decide which decisions a person reviews, label AI answers, and collect users' feedback |
-| 5. Full life cycle               | Agent versions and pins, drift warnings, release gate against a baseline, live quality scores                                                            | Plan ownership, model upgrades and retirement                                          |
-| 6. Right tool                    | Token and cost metrics per app and agent; cost caps per run                                                                                              | Show AI beats a simpler option                                                         |
-| 7. Open and collaborative        | Open source; OpenTelemetry standard names                                                                                                                | Publish an ATRS record                                                                 |
-| 8–10. Commercial, skills, policy | Quota and concurrency limits; readmes                                                                                                                    | Contracts, training, DfE AI governance                                                 |
-
-Bias: give release-gate test cases a `group` and set `MaxGroupGap`, so the gate fails when one group is served worse.
-See [Responsible AI](docs/ResponsibleAI.md).
+what stays with the service team: see
+[Responsible AI](docs/ResponsibleAI.md#how-the-playbooks-principles-are-met).
 
 ## Build and test
 

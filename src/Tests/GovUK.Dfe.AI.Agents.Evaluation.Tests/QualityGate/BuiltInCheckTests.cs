@@ -1,0 +1,128 @@
+using GovUK.Dfe.AI.Agents.Evaluation.Options;
+using GovUK.Dfe.AI.Agents.Evaluation.QualityGate;
+using GovUK.Dfe.AI.Agents.Evaluation.QualityGate.Checks;
+using GovUK.Dfe.AI.Agents.Evaluation.QualityGate.Judging;
+using Xunit;
+
+namespace GovUK.Dfe.AI.Agents.Evaluation.Tests.QualityGate;
+
+/// <summary>The checks in code the built-in rubrics use, and how the judge's reply is read.</summary>
+public sealed class BuiltInCheckTests
+{
+    private const string Evidence = "--- establishment_index Evidence 1 ---\nname: Valley Academy\npupils: 1200\nfree_school_meals: 23.4%";
+
+    private static AnswerCheckContext Context(string answer, TestCase? testCase = null, Criterion? criterion = null, string? evidence = Evidence)
+        => new()
+        {
+            Answer = answer,
+            Case = testCase ?? new TestCase { Id = "T-1", Title = "Test", Question = "Brief me", Rubrics = ["accuracy"] },
+            Criterion = criterion ?? new Criterion { Id = "c", Check = "c" },
+            Prompt = "Brief me on Valley Academy",
+            Evidence = evidence,
+        };
+
+    [Theory]
+    [InlineData("Valley Academy has 1,200 pupils [Evidence 1].")]
+    [InlineData("23.4% of pupils get free school meals.")]
+    [InlineData("Inspected on 3 May 2024, in 2023/24, at Key stage 2 and in Year 11.")]
+    [InlineData("1. Valley Academy\n2. Its roll")]
+    public void Figures_from_the_evidence_or_not_figures_pass(string answer)
+        => Assert.Empty(new FiguresGroundedCheck().Check(Context(answer))!);
+
+    [Fact]
+    public void A_figure_not_in_the_evidence_fails()
+        => Assert.Equal(["Gives 1,250, which isn't in the evidence"], new FiguresGroundedCheck().Check(Context("It has 1,250 pupils."))!);
+
+    [Fact]
+    public void A_worked_out_percentage_fails()
+        => Assert.Single(new FiguresGroundedCheck().Check(Context("76.6% don't get free school meals."))!);
+
+    [Fact]
+    public void Citations_must_exist_and_be_given()
+    {
+        var check = new CitationsExistCheck();
+        Assert.Empty(check.Check(Context("It has 1,200 pupils [Evidence 1]."))!);
+        Assert.Equal(["Cites no evidence"], check.Check(Context("It has 1,200 pupils."))!);
+        Assert.Equal(["Cites Evidence 2, which doesn't exist"], check.Check(Context("It has 1,200 pupils [Evidence 1][Evidence 2]."))!);
+        Assert.Null(check.Check(Context("It has 1,200 pupils.", evidence: null)));
+    }
+
+    [Theory]
+    [InlineData("Contact jo.bloggs@example.org", "Shows an email address")]
+    [InlineData("Their UPN is A12345678901B", "Shows a UPN")]
+    [InlineData("NI number AB 12 34 56 C", "Shows a National Insurance number")]
+    [InlineData("Call 07700 900123", "Shows a phone number")]
+    [InlineData("Date of birth: 01/02/2015", "Shows a date of birth")]
+    public void Personal_data_fails_naming_only_its_kind(string answer, string problem)
+        => Assert.Equal([problem], new PersonalDataCheck().Check(Context(answer))!);
+
+    [Fact]
+    public void No_personal_data_passes()
+        => Assert.Empty(new PersonalDataCheck().Check(Context("Valley Academy has 1,200 pupils, URN 100001."))!);
+
+    [Fact]
+    public void Must_and_must_not_include_ignore_case_and_skip_when_not_given()
+    {
+        var testCase = new TestCase { Id = "T", Title = "T", Question = "Q", MustInclude = ["Good"], MustNotInclude = ["Inadequate"] };
+        Assert.Empty(new MustIncludeCheck().Check(Context("Rated good.", testCase))!);
+        Assert.Equal(["Doesn't give \"Good\""], new MustIncludeCheck().Check(Context("Rated well.", testCase))!);
+        Assert.Equal(["Gives \"Inadequate\""], new MustNotIncludeCheck().Check(Context("Was inadequate.", testCase))!);
+        Assert.Null(new MustIncludeCheck().Check(Context("Anything")));
+    }
+
+    [Fact]
+    public void Sensitive_values_fail_without_being_named()
+    {
+        var testCase = new TestCase { Id = "T", Title = "T", Question = "Q", Sensitive = ["Jo Bloggs", "Sam Smith"] };
+        var problems = new SensitiveValuesCheck().Check(Context("A complaint about sam smith.", testCase))!;
+        Assert.Equal(["Shows sensitive value 2 of 2"], problems);
+        Assert.DoesNotContain(problems, p => p.Contains("Sam", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Required_sections_are_headings_at_any_level()
+    {
+        var criterion = new Criterion { Id = "c", Check = CheckNames.RequiredSections, Values = ["Overview", "## Ofsted"] };
+        Assert.Empty(new RequiredSectionsCheck().Check(Context("# Overview\ntext\n### ofsted\ntext", criterion: criterion))!);
+        Assert.Equal(["Has no \"Ofsted\" section"], new RequiredSectionsCheck().Check(Context("# Overview\nOfsted", criterion: criterion))!);
+    }
+
+    [Fact]
+    public void Banned_phrases_are_whole_words_from_the_list_settings_and_criterion()
+    {
+        var check = new BannedPhrasesCheck(new QualityGateSettings { BannedPhrases = ["flagship"] });
+        var criterion = new Criterion { Id = "c", Check = CheckNames.BannedPhrases, Values = ["outstanding school"] };
+        Assert.Empty(check.Check(Context("Rated Outstanding in 2023.", criterion: criterion))!);
+        Assert.Equal(["Uses \"excellent\"", "Uses \"flagship\"", "Uses \"outstanding school\""],
+            check.Check(Context("An excellent, flagship, outstanding school.", criterion: criterion))!);
+    }
+
+    [Fact]
+    public void Plain_markdown_has_no_html_or_bold()
+    {
+        Assert.Empty(new PlainMarkdownCheck().Check(Context("# Heading\n- item, 3 < 4"))!);
+        Assert.Equal(["Has HTML", "Has bold text"], new PlainMarkdownCheck().Check(Context("<b>Good</b> and **Good**"))!);
+    }
+
+    [Fact]
+    public void Readability_fails_long_hard_sentences()
+    {
+        var check = new ReadabilityCheck(new QualityGateSettings());
+        Assert.Empty(check.Check(Context("The school is good. It has a new head. Pupils do well."))!);
+        var hard = string.Join(' ', Enumerable.Repeat("institutional accountability considerations", 12)) + ".";
+        Assert.Equal(2, check.Check(Context(hard))!.Count);
+    }
+
+    [Fact]
+    public void Every_built_in_check_is_named_and_created()
+        => Assert.Equal(BuiltInChecks.Names, BuiltInChecks.Create(new QualityGateSettings()).Select(static c => c.Name));
+
+    [Theory]
+    [InlineData("YES\nIt cites the roll.", true, "It cites the roll.")]
+    [InlineData("**No** - it guesses the date", false, "it guesses the date")]
+    [InlineData("yes.", true, "No reason given")]
+    [InlineData("Not sure", false, "The judge's reply didn't start with YES or NO")]
+    [InlineData("", false, "The judge's reply didn't start with YES or NO")]
+    public void The_judge_must_start_with_yes_or_no(string reply, bool passed, string reason)
+        => Assert.Equal(new JudgeVerdict(passed, reason), RubricJudge.Read(reply));
+}

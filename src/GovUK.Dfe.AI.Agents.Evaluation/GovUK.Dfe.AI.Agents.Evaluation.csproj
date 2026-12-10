@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <PackageReadmeFile>Readme.md</PackageReadmeFile>
     <Title>GovUK.Dfe.AI.Agents.Evaluation</Title>
-    <Description>Answer scoring and release gates for GovUK.Dfe.AI.Agents: a Foundry judge model scores groundedness and relevance, live and in release gates, and a Responsible AI quality gate decides each release by principle and policy.</Description>
+    <Description>Testing and scoring for GovUK.Dfe.AI.Agents: a quality gate tests agents against shared test data, grades each answer on rubrics with checks in code and a judge model, and decides each release; live scoring samples answers in production.</Description>
     <Authors>DFE-Digital</Authors>
     <NoWarn>$(NoWarn);OPENAI001</NoWarn>
   </PropertyGroup>
@@ -14,6 +14,7 @@
   <ItemGroup>
     <None Include="Readme.md" Pack="true" PackagePath="\" />
     <InternalsVisibleTo Include="GovUK.Dfe.AI.Agents.Evaluation.Tests" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 
   <PropertyGroup>

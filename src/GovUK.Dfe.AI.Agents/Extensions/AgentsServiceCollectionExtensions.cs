@@ -83,7 +83,7 @@ public static class AgentsServiceCollectionExtensions
         var runOptions = options.ToRunOptions() with { Redactors = builder.Redactors };
         services.AddSingleton(runOptions);
 
-        // Also as services, so add-ons can mask what they keep, e.g. the release gate's reports.
+        // Also as services, so add-ons can mask what they keep, e.g. an add-on's reports.
         foreach (var redactor in builder.Redactors)
         {
             services.AddSingleton(redactor);
@@ -224,8 +224,6 @@ public static class AgentsServiceCollectionExtensions
         services.AddSingleton(sp => new AgentRunHooks(sp.GetServices<IAgentRunObserver>(), sp.GetService<IToolCallApprover>()));
         services.AddSingleton<IAgentProvisioner, AgentProvisioner>();
         services.AddSingleton<IAgentService, AgentService>();
-        services.AddSingleton<IAgentTestRunner>(sp => new AgentTestRunner(sp.GetRequiredService<IAgentService>(),
-            sp.GetService<IAgentRunEvaluator>(), sp.GetRequiredService<AgentSpecBuilder>()));
 
         return services;
     }

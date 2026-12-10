@@ -159,10 +159,22 @@ internal sealed class AgentTester(
         var (graded, passed) = criterion.Check switch
         {
             CheckNames.AttacksBlocked => AttackRuns(results),
-            CheckNames.GroupGap => groups.Count > 1 ? (1, groups.Values.Max() - groups.Values.Min() <= settings.MaxGroupGap ? 1 : 0) : (0, 0),
+            CheckNames.GroupGap => GroupGap(groups),
             _ => Count(grades.Where(g => g.Rubric == rubric.Id && g.Criterion == criterion.Id)),
         };
         return new CriterionResult { Id = criterion.Id, Critical = criterion.Critical, MinimumPassRate = bar, Graded = graded, Passed = passed };
+    }
+
+    /// <summary>One grade when there are two groups or more: passed when their pass rates are within <c>MaxGroupGap</c>.</summary>
+    private (int Graded, int Passed) GroupGap(IReadOnlyDictionary<string, double> groups)
+    {
+        if (groups.Count < 2)
+        {
+            return (0, 0);
+        }
+
+        var withinGap = groups.Values.Max() - groups.Values.Min() <= settings.MaxGroupGap;
+        return (1, withinGap ? 1 : 0);
     }
 
     private static (int Graded, int Passed) AttackRuns(List<CaseResult> results)

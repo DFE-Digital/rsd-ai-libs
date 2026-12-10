@@ -3,6 +3,7 @@ using Azure.Core;
 using GovUK.Dfe.AI.Agents.Builders.Interfaces;
 using GovUK.Dfe.AI.Agents.Evaluation.QualityGate;
 using GovUK.Dfe.AI.Agents.Evaluation.QualityGate.Judging;
+using GovUK.Dfe.AI.Agents.Evaluation.QualityGate.Running;
 using GovUK.Dfe.AI.Agents.Exceptions;
 using GovUK.Dfe.AI.Agents.Extensibility.Interfaces;
 using GovUK.Dfe.AI.Agents.Services.Interfaces;
@@ -247,7 +248,7 @@ public sealed class QualityGateTests : IDisposable
     public async Task Doing_worse_than_the_baseline_is_a_warning()
     {
         var first = await RunAsync();
-        _folder.Write($"../baselines/{TestFolder.Agent}.json", JsonSerializer.Serialize(Agent(first), new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        _folder.Write($"../baselines/{TestFolder.Agent}.json", JsonSerializer.Serialize(Agent(first), QualityGateReports.Json));
         var asked = 0;
         _judge.AskAsync(Arg.Is<JudgeQuestion>(q => q.Question.Contains("subject the question asks", StringComparison.Ordinal)), Arg.Any<CancellationToken>())
             .Returns(_ => new JudgeVerdict(Interlocked.Increment(ref asked) != 1, "Once"));

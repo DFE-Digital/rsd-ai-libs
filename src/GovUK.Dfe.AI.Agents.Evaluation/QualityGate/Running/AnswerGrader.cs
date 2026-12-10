@@ -69,7 +69,13 @@ internal sealed class AnswerGrader(IEnumerable<IAnswerCheck> checks, IRubricJudg
             problems = [$"The check \"{name}\" failed: {ex.GetBaseException().Message}"];
         }
 
-        return problems is null ? null : new Grade(rubric, criterion.Id, problems.Count == 0, problems.Count == 0 ? null : string.Join("; ", problems));
+        if (problems is null)
+        {
+            return null;
+        }
+
+        var passed = problems.Count == 0;
+        return new Grade(rubric, criterion.Id, passed, passed ? null : string.Join("; ", problems));
     }
 
     private async Task<Grade> JudgeAsync(string rubric, Criterion criterion, string question, GradedAnswer answer,

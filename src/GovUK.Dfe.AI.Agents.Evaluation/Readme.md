@@ -29,8 +29,8 @@ builder.Services.AddAgents(builder.Configuration, agents => agents
         .AddCheck<MyCheck>()                         // your own checks (optional)
         .BuildPromptWith<MyTestPromptBuilder>()));   // turns a case and its records into your real prompt (optional)
 
-var report = await services.GetRequiredService<IQualityGate>().RunAsync(ct);
-return report.Passed ? 0 : 1;
+// In your pipeline's console app: 0 pass or warning, 1 fail, 2 couldn't run.
+return await QualityGateConsole.RunAsync(host.Services, ct);
 ```
 
 | Result | When |
@@ -40,7 +40,7 @@ return report.Passed ? 0 : 1;
 | **Pass** | Otherwise |
 
 Each run writes a report to `evaluation-reports/<run id>/`. Copy a passing `<agent>.json` into `Baselines/` to set the bar.
-Check the files in a unit test, free: `Assert.Empty(TestCaseFiles.Validate("TestCases"));`
+Check the files in a unit test, free: `Assert.Empty(TestCaseFiles.Validate("TestCases", configuration, ["my-check"]));`
 
 How to write test data, cases and rubrics, with examples and every setting:
 [Quality gate](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/QualityGate.md).

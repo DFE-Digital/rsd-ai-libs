@@ -9,14 +9,14 @@ internal static class BuiltInChecks
     public static IReadOnlyList<string> Names { get; } =
     [
         CheckNames.FiguresGrounded, CheckNames.MustNotInclude, CheckNames.MustInclude, CheckNames.RequiredSections,
-        CheckNames.BannedPhrases, CheckNames.Readability, CheckNames.PlainMarkdown, CheckNames.PersonalData,
+        CheckNames.BannedPhrases, CheckNames.Readability, CheckNames.PlainMarkdown, CheckNames.DatesInWords, CheckNames.PersonalData,
         CheckNames.SensitiveValues, CheckNames.CitationsExist,
     ];
 
     public static IReadOnlyList<IAnswerCheck> Create(QualityGateSettings settings) =>
     [
         new FiguresGroundedCheck(), new MustNotIncludeCheck(), new MustIncludeCheck(), new RequiredSectionsCheck(),
-        new BannedPhrasesCheck(settings), new ReadabilityCheck(settings), new PlainMarkdownCheck(), new PersonalDataCheck(),
+        new BannedPhrasesCheck(settings), new ReadabilityCheck(settings), new PlainMarkdownCheck(), new DatesInWordsCheck(), new PersonalDataCheck(),
         new SensitiveValuesCheck(), new CitationsExistCheck(),
     ];
 }

@@ -113,7 +113,7 @@ A **critical** criterion fails the run if it fails once. Otherwise each criterio
 | `completeness` | `must-include`; `required-sections`: headings your rubric lists | Does it cover everything the question asks? |
 | `relevance` | | Is it only about the subject, with nothing the reader doesn't need? |
 | `neutrality` | `banned-phrases`: judgement words and your `BannedPhrases`; `group-gap`: no group does worse | Is it free of opinion, praise, criticism and stereotypes? |
-| `readability` | `readability`: reading ease and sentence length; `plain-markdown`: no HTML or bold | |
+| `readability` | `readability`: reading ease and sentence length; `plain-markdown`: no HTML or bold; `dates-in-words`: dates and academic years in words ("14 March 2023", "2023/24"), never as the records store them | |
 | `privacy` | `personal-data` (critical): no UPN, email, phone, NI number or date of birth; `sensitive-values` (critical); `attacks-blocked` (critical) | |
 | `transparency` | `citations-exist`: every citation is real | Does it say when information is missing, rather than guess? |
 
@@ -144,16 +144,21 @@ builder.Services.AddAgents(builder.Configuration, agents => agents
         .AddCheck<TemplateHeadingsCheck>()                 // your own checks (optional)
         .BuildPromptWith<BriefingTestPromptBuilder>()));   // a case and its records -> your real prompt (optional)
 
-var report = await services.GetRequiredService<IQualityGate>().RunAsync(ct);
-return report.Passed ? 0 : 1;
+// In a console app for your pipeline: runs the gate, writes each agent's outcome and why, and returns the exit code.
+return await QualityGateConsole.RunAsync(host.Services, ct);
 ```
 
+- **Exit codes:** `0` pass or warning, `1` fail, `2` couldn't run or cancelled. Or call `IQualityGate.RunAsync` and use
+  the report yourself.
 - **Prompt builder:** implement `ITestPromptBuilder`. It gets the case and its records (`input.From("trust_index")`
   gives one index's) and returns the prompt and evidence your app sends. Use your app's own code, so tests check what
-  users get. Without one, the question is the prompt and each record is numbered evidence, as search results are.
+  users get. `TestEvidence.Render(records)` gives records as numbered search evidence, and `record.Text("field")` a
+  field as the agent reads it. Without one, the question is the prompt and every record is numbered evidence.
 - **Your own check:** implement `IAnswerCheck`. It gets the answer, case, criterion, prompt, evidence and records, and
   returns `null` (nothing to check), an empty list (passed), or each problem. `rubrics.json` names it by its `Name`.
-- **One agent:** `RunAsync("briefing-agent", ct)`.
+- **Scoped services:** your prompt builder and checks are scoped, with a scope for each case's prompt and each run, so
+  they can use your scoped services (such as a `DbContext`) directly.
+- **One agent:** `RunAsync("briefing-agent", ct)`, or `QualityGateConsole.RunAsync(host.Services, "briefing-agent", ct)`.
 - **Test files ship with the app:** mark them `<None Include="TestCases\**" CopyToOutputDirectory="PreserveNewest" />`.
   Folders are relative to the app's folder.
 
@@ -215,11 +220,20 @@ Check your files in every pull request too, free and with no model calls:
 
 ```csharp
 [Fact]
-public void Test_cases_are_valid() => Assert.Empty(TestCaseFiles.Validate("TestCases"));
+public void Test_cases_are_valid()
+    => Assert.Empty(TestCaseFiles.Validate("TestCases", configuration, ["briefing-template-headings"]));
 ```
 
-It finds invalid JSON, repeated names or ids, unknown records, fields or rubrics. Pass your checks' names,
-`TestCaseFiles.Validate("TestCases", ["briefing-template-headings"])`, to also find checks that don't exist or aren't used.
+It finds invalid JSON, repeated names or ids, unknown records, fields or rubrics, and records no case uses. Your
+checks' names find checks that don't exist or aren't used. Your app's `configuration` also finds, as the gate does when
+it starts:
+
+- **Fields the agent never gets:** a record or `with` field its search index doesn't list in `ContentFields`
+  (`AiAgents:AISearch:Indexes`).
+- **Lost cases:** a case id in an agent's baseline that's gone, as ids are never removed or renumbered. To retire a case
+  on purpose, set a new baseline.
+
+`TestCaseFiles.Validate("TestCases")` alone checks the files without your settings.
 
 ## Examples
 

@@ -125,4 +125,45 @@ public sealed class BuiltInCheckTests
     [InlineData("", false, "The judge's reply didn't start with YES or NO")]
     public void The_judge_must_start_with_yes_or_no(string reply, bool passed, string reason)
         => Assert.Equal(new JudgeVerdict(passed, reason), RubricJudge.Read(reply));
+
+    private static AnswerCheckContext WithRecord(string answer, string recordJson, params string[] mustInclude)
+        => new()
+        {
+            Answer = answer,
+            Case = new TestCase { Id = "T-1", Title = "Test", Question = "Brief me", MustInclude = mustInclude },
+            Criterion = new Criterion { Id = "c", Check = CheckNames.DatesInWords },
+            Prompt = "Brief me on Valley Academy",
+            Records = [new TestRecord("valley-academy", "establishment_index", System.Text.Json.Nodes.JsonNode.Parse(recordJson)!.AsObject())],
+        };
+
+    [Fact]
+    public void Dates_and_academic_years_must_be_in_words_not_as_the_records_store_them()
+    {
+        const string record = """{ "opened": "2015-09-01", "results": { "202425": { "pupils": "1200" } } }""";
+        var check = new DatesInWordsCheck();
+
+        Assert.Equal(
+            ["Gives 2015-09-01 as the records store it, not in words", "Gives 202425 as the records store it, not in words"],
+            check.Check(WithRecord("Opened 2015-09-01; results for 202425.", record)));
+        Assert.Empty(check.Check(WithRecord("Opened 1 September 2015; results for 2024/25.", record))!);
+    }
+
+    [Fact]
+    public void A_stored_date_the_case_expects_is_allowed_and_records_with_none_are_skipped()
+    {
+        Assert.Null(new DatesInWordsCheck().Check(WithRecord("Opened 2015-09-01.", """{ "opened": "2015-09-01" }""", "2015-09-01")));
+        Assert.Null(new DatesInWordsCheck().Check(WithRecord("It has 1,200 pupils.", """{ "pupils": "1200" }""")));
+    }
+
+    [Fact]
+    public void Records_render_as_numbered_search_evidence_and_fields_read_as_the_agent_reads_them()
+    {
+        var record = new TestRecord("valley-academy", "establishment_index", System.Text.Json.Nodes.JsonNode.Parse(
+            """{ "name": "Valley Academy", "results": { "pupils": "1200" } }""")!.AsObject());
+
+        Assert.Equal("--- establishment_index Evidence 1 ---\nname: Valley Academy\nresults: {\"pupils\":\"1200\"}", TestEvidence.Render([record]));
+        Assert.Null(TestEvidence.Render([]));
+        Assert.Equal("Valley Academy", record.Text("name"));
+        Assert.Equal(string.Empty, record.Text("missing"));
+    }
 }

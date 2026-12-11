@@ -22,6 +22,7 @@ public static class QualityGateExtensions
 {
     private const string EvaluationSection = "Evaluation";
     private const string QualityGateSection = "QualityGate";
+    private const string SearchIndexesSection = "AISearch:Indexes";
 
     /// <summary>The judge agent's name, when the judge runs as an agent.</summary>
     internal const string JudgePurpose = "quality-gate";
@@ -40,6 +41,15 @@ public static class QualityGateExtensions
         configure?.Invoke(builder);
         return agents.AddPackage(new QualityGatePackage());
     }
+
+    /// <summary>The fields each search index gives the agent (<c>AISearch:Indexes</c>), for the indexes that list them.</summary>
+    internal static IReadOnlyDictionary<string, IReadOnlySet<string>> ContentFieldsByIndex(IConfiguration agentsSection)
+        => agentsSection.GetSection(SearchIndexesSection).GetChildren()
+            .Select(static index => (Name: index["Name"], Fields: index.GetSection("ContentFields").Get<string[]>() ?? []))
+            .Where(static index => !string.IsNullOrWhiteSpace(index.Name) && index.Fields.Length > 0)
+            .GroupBy(static index => index.Name!, StringComparer.Ordinal)
+            .ToDictionary(static g => g.Key, static g => (IReadOnlySet<string>)g.SelectMany(static i => i.Fields).ToHashSet(StringComparer.Ordinal),
+                StringComparer.Ordinal);
 
     private sealed class QualityGatePackage : IAgentsPackage
     {
@@ -67,19 +77,28 @@ public static class QualityGateExtensions
             var asAgent = foundry.ModelConnection is not null;
             services.AddSingleton(settings);
             services.TryAddSingleton(TimeProvider.System);
-            services.TryAddSingleton<ITestPromptBuilder, EvidencePromptBuilder>();
+            services.TryAddScoped<ITestPromptBuilder, EvidencePromptBuilder>();
             services.AddSingleton<IRubricJudge>(sp => new RubricJudge(asAgent
                 ? new AgentJudgeChatClient(sp.GetRequiredService<IAgentRunnerService>(), judgeModel, [JudgePurpose])
                 : new FoundryJudgeChatClient(sp.GetRequiredService<ProjectOpenAIClient>(), judgeModel, sp.GetService<IModelCallTelemetry>())));
-            services.AddSingleton(sp => new AnswerGrader(
+            services.AddScoped(sp => new AnswerGrader(
                 [.. BuiltInChecks.Create(settings), .. sp.GetServices<IAnswerCheck>()], sp.GetRequiredService<IRubricJudge>()));
-            services.AddSingleton(sp => new QualityGateSetup(context.Definitions,
-                [.. sp.GetServices<IAnswerCheck>().Select(static c => c.Name)]));
+            services.AddSingleton(sp => new QualityGateSetup(context.Definitions, OwnCheckNames(sp))
+            {
+                ContentFieldsByIndex = ContentFieldsByIndex(context.Section),
+            });
             services.AddSingleton<QualityGateMetrics>();
-            services.AddSingleton<CaseRunner>();
+            services.AddScoped<CaseRunner>();
             services.AddSingleton<AgentTester>();
             services.AddSingleton<Preconditions>();
             services.AddSingleton<IQualityGate, QualityGateRunner>();
+        }
+
+        // The app's checks are scoped, so their names are read in a scope of their own.
+        private static List<string> OwnCheckNames(IServiceProvider services)
+        {
+            using var scope = services.CreateScope();
+            return [.. scope.ServiceProvider.GetServices<IAnswerCheck>().Select(static c => c.Name)];
         }
     }
 }
@@ -92,17 +111,23 @@ public sealed class QualityGateBuilder
     /// <summary>The app's services.</summary>
     public IServiceCollection Services { get; }
 
-    /// <summary>Adds your own check, which rubrics name by its <see cref="IAnswerCheck.Name"/>.</summary>
+    /// <summary>
+    /// Adds your own check, which rubrics name by its <see cref="IAnswerCheck.Name"/>. It's scoped: each run gets its own,
+    /// so it can use your scoped services.
+    /// </summary>
     public QualityGateBuilder AddCheck<TCheck>() where TCheck : class, IAnswerCheck
     {
-        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IAnswerCheck, TCheck>());
+        Services.TryAddEnumerable(ServiceDescriptor.Scoped<IAnswerCheck, TCheck>());
         return this;
     }
 
-    /// <summary>Builds each case's prompt and evidence as your app does, so the gate tests what users get.</summary>
+    /// <summary>
+    /// Builds each case's prompt and evidence as your app does, so the gate tests what users get. It's scoped: each case
+    /// gets its own, so it can use your scoped services.
+    /// </summary>
     public QualityGateBuilder BuildPromptWith<TBuilder>() where TBuilder : class, ITestPromptBuilder
     {
-        Services.Replace(ServiceDescriptor.Singleton<ITestPromptBuilder, TBuilder>());
+        Services.Replace(ServiceDescriptor.Scoped<ITestPromptBuilder, TBuilder>());
         return this;
     }
 }

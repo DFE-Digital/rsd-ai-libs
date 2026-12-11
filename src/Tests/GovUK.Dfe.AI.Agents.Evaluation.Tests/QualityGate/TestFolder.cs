@@ -5,12 +5,11 @@ internal sealed class TestFolder : IDisposable
 {
     public const string Agent = "briefing-agent";
 
-    /// <summary>A school and its trust, linked by the trust's reference number.</summary>
+    /// <summary>A school and its trust, linked by the trust's reference number; each used by the default case.</summary>
     public const string Data = """
         {
           "establishment_index": {
-            "valley-academy": { "urn": "100001", "name": "Valley Academy", "trust_ref": "TR-1", "pupils": "1200", "region": "North West" },
-            "hill-school": { "urn": "100002", "name": "Hill School", "trust_ref": "TR-1", "pupils": "300" }
+            "valley-academy": { "urn": "100001", "name": "Valley Academy", "trust_ref": "TR-1", "pupils": "1200", "region": "North West" }
           },
           "trust_index": {
             "river-trust": { "trust_ref": "TR-1", "name": "River Trust" }

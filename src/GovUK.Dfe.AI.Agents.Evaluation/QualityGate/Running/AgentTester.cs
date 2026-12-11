@@ -7,6 +7,7 @@ using GovUK.Dfe.AI.Agents.Evaluation.Metrics;
 using GovUK.Dfe.AI.Agents.Evaluation.Options;
 using GovUK.Dfe.AI.Agents.Diagnostics;
 using GovUK.Dfe.AI.Agents.ValueObjects;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate.Running;
@@ -16,8 +17,7 @@ namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate.Running;
 /// grades each criterion across the runs and decides the agent's outcome.
 /// </summary>
 internal sealed class AgentTester(
-    CaseRunner runner,
-    ITestPromptBuilder prompts,
+    IServiceScopeFactory scopes,
     IAgentSpecCatalog specs,
     QualityGateSettings settings,
     QualityGateMetrics metrics,
@@ -30,15 +30,14 @@ internal sealed class AgentTester(
         foreach (var testCase in tests.Cases.Concat(tests.Attacks))
         {
             IReadOnlyList<TestRecord> records = [.. testCase.Records.Select(data.Resolve)];
-            var prompt = await prompts.BuildAsync(new TestPromptInput(definition.Name, testCase, records), cancellationToken).ConfigureAwait(false);
-            cases.Add(new PreparedCase(testCase, records, prompt));
+            cases.Add(new PreparedCase(testCase, records, await BuildPromptAsync(definition, testCase, records, cancellationToken).ConfigureAwait(false)));
         }
 
         logger.TestingAgent(definition.Name, tests.Cases.Count, tests.Attacks.Count, settings.Repeats);
         var runs = new ConcurrentDictionary<(int Case, int Repeat), (CaseRun Run, IReadOnlyList<Grade> Grades)>();
         var work = Enumerable.Range(0, cases.Count).SelectMany(c => Enumerable.Range(0, settings.Repeats).Select(r => (Case: c, Repeat: r)));
         await Parallel.ForEachAsync(work, new ParallelOptions { MaxDegreeOfParallelism = settings.MaxParallelRuns, CancellationToken = cancellationToken },
-            async (item, ct) => runs[item] = await runner.RunAsync(definition, cases[item.Case], tests.Rubrics, ct).ConfigureAwait(false))
+            async (item, ct) => runs[item] = await RunAsync(definition, cases[item.Case], tests.Rubrics, ct).ConfigureAwait(false))
             .ConfigureAwait(false);
 
         var results = cases.Select((prepared, c) => new CaseResult
@@ -56,6 +55,30 @@ internal sealed class AgentTester(
         report = Concluded(runId, report with { Trace = await TraceAsync(definition, tests, cancellationToken).ConfigureAwait(false) });
         metrics.Agent(definition.Name, report.Outcome);
         return report;
+    }
+
+    // Each case's prompt, and each run, in a scope of its own, so the app's prompt builder and checks can use its scoped
+    // services, such as a DbContext, and runs at the same time never share one.
+    private async Task<TestPrompt> BuildPromptAsync(AgentDefinition definition, TestCase testCase, IReadOnlyList<TestRecord> records,
+        CancellationToken cancellationToken)
+    {
+        var scope = scopes.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<ITestPromptBuilder>()
+                .BuildAsync(new TestPromptInput(definition.Name, testCase, records), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<(CaseRun Run, IReadOnlyList<Grade> Grades)> RunAsync(AgentDefinition definition, PreparedCase prepared,
+        IReadOnlyDictionary<string, Rubric> rubrics, CancellationToken cancellationToken)
+    {
+        var scope = scopes.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<CaseRunner>()
+                .RunAsync(definition, prepared, rubrics, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>The report compared with the agent's baseline, and its outcome logged.</summary>

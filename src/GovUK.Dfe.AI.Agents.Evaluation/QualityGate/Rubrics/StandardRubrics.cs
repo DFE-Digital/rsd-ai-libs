@@ -50,7 +50,7 @@ public static class StandardRubrics
         new()
         {
             Id = RubricIds.Readability,
-            Criteria = [Checked(CheckNames.Readability), Checked(CheckNames.PlainMarkdown)],
+            Criteria = [Checked(CheckNames.Readability), Checked(CheckNames.PlainMarkdown), Checked(CheckNames.DatesInWords)],
         },
         new()
         {

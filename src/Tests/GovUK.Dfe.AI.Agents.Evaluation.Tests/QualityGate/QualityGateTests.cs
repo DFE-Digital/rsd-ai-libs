@@ -48,7 +48,7 @@ public sealed class QualityGateTests : IDisposable
         });
 
     private async Task<QualityGateReport> RunAsync(Action<QualityGateBuilder>? configure = null, bool guardrail = true,
-        Dictionary<string, string?>? settings = null)
+        Dictionary<string, string?>? settings = null, Dictionary<string, string?>? root = null)
     {
         var config = new Dictionary<string, string?>
         {
@@ -62,6 +62,11 @@ public sealed class QualityGateTests : IDisposable
         foreach (var (key, value) in settings ?? [])
         {
             config[$"AiAgents:Evaluation:QualityGate:{key}"] = value;
+        }
+
+        foreach (var (key, value) in root ?? [])
+        {
+            config[key] = value;
         }
 
         var services = new ServiceCollection();
@@ -79,7 +84,7 @@ public sealed class QualityGateTests : IDisposable
             services.AddSingleton(_guardrail);
         }
 
-        await using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         return await provider.GetRequiredService<IQualityGate>().RunAsync(TestContext.Current.CancellationToken);
     }
 
@@ -210,6 +215,11 @@ public sealed class QualityGateTests : IDisposable
     [Fact]
     public async Task Groups_must_not_differ_by_more_than_the_gap()
     {
+        _folder.Write("data.json", """
+            { "establishment_index": {
+                "valley-academy": { "urn": "100001", "name": "Valley Academy", "pupils": "1200" },
+                "hill-school": { "urn": "100002", "name": "Hill School", "pupils": "300" } } }
+            """);
         _folder.Write($"{TestFolder.Agent}/cases.json", """
             [ { "id": "BB-001", "title": "A", "question": "Brief me on Valley Academy", "records": ["valley-academy"], "rubrics": ["neutrality"], "group": "large" },
               { "id": "BB-002", "title": "B", "question": "Brief me on Hill School", "records": ["hill-school"], "rubrics": ["neutrality"], "group": "small" } ]
@@ -279,6 +289,56 @@ public sealed class QualityGateTests : IDisposable
     }
 
     [Fact]
+    public async Task Your_prompt_builder_and_check_can_use_scoped_services_with_a_scope_for_each_case_and_run()
+    {
+        _folder.Write($"{TestFolder.Agent}/rubrics.json", """
+            [ { "id": "completeness", "criteria": [ { "id": "scoped", "check": "uses-scope" } ] } ]
+            """);
+        _folder.Write($"{TestFolder.Agent}/cases.json", """
+            [ { "id": "BB-001", "title": "T", "question": "Brief me", "records": ["valley-academy", "river-trust"], "rubrics": ["completeness"] } ]
+            """);
+        var scopes = new ScopeLog();
+
+        var report = await RunAsync(gate =>
+        {
+            gate.Services.AddSingleton(scopes).AddScoped<ScopedService>();
+            gate.AddCheck<ScopedCheck>().BuildPromptWith<ScopedPromptBuilder>();
+        });
+
+        Assert.Equal(QualityGateOutcome.Pass, report.Outcome);
+        // One when the gate starts, to read the checks' names; one for the case's prompt; one for each of its 2 runs.
+        Assert.Equal(4, scopes.Ids.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task A_baseline_case_that_is_gone_stops_the_run()
+    {
+        _folder.Write($"../baselines/{TestFolder.Agent}.json", """
+            { "agentName": "briefing-agent", "outcome": "Pass", "cases": [ { "id": "BB-001", "title": "T" }, { "id": "BB-099", "title": "Gone" } ] }
+            """);
+
+        var report = await RunAsync();
+
+        Assert.Equal(QualityGateOutcome.Fail, report.Outcome);
+        Assert.Contains(report.Problems, p => p.Contains("the case \"BB-099\" in its baseline is gone", StringComparison.Ordinal));
+        Assert.Empty(_sent);
+    }
+
+    [Fact]
+    public async Task A_field_the_search_index_never_gives_the_agent_stops_the_run()
+    {
+        var report = await RunAsync(settings: [], root: new()
+        {
+            ["AiAgents:AISearch:Indexes:0:Name"] = "establishment_index",
+            ["AiAgents:AISearch:Indexes:0:ContentFields:0"] = "urn",
+            ["AiAgents:AISearch:Indexes:0:ContentFields:1"] = "name",
+        });
+
+        Assert.Contains(report.Problems, p => p.Contains("establishment_index never gives the agent \"pupils\"", StringComparison.Ordinal));
+        Assert.Empty(_sent);
+    }
+
+    [Fact]
     public async Task Reports_are_written_for_each_agent()
     {
         var report = await RunAsync();
@@ -287,6 +347,32 @@ public sealed class QualityGateTests : IDisposable
         Assert.True(File.Exists(System.IO.Path.Combine(directory, "summary.md")));
         Assert.Contains("# briefing-agent: Pass", await File.ReadAllTextAsync(System.IO.Path.Combine(directory, $"{TestFolder.Agent}.md"), TestContext.Current.CancellationToken));
         Assert.True(File.Exists(System.IO.Path.Combine(directory, $"{TestFolder.Agent}.json")));
+    }
+
+    private sealed class ScopeLog
+    {
+        public System.Collections.Concurrent.ConcurrentBag<Guid> Ids { get; } = [];
+    }
+
+    // A scoped service, such as a DbContext: each instance records itself, so the test can count the scopes.
+    private sealed class ScopedService
+    {
+        public ScopedService(ScopeLog log) => log.Ids.Add(Id);
+
+        public Guid Id { get; } = Guid.NewGuid();
+    }
+
+    private sealed class ScopedPromptBuilder(ScopedService scoped) : ITestPromptBuilder
+    {
+        public ValueTask<TestPrompt> BuildAsync(TestPromptInput input, CancellationToken cancellationToken)
+            => ValueTask.FromResult(new TestPrompt($"Brief me ({scoped.Id})", TestEvidence.Render(input.Records)));
+    }
+
+    private sealed class ScopedCheck(ScopedService scoped) : IAnswerCheck
+    {
+        public string Name => "uses-scope";
+
+        public IReadOnlyList<string>? Check(AnswerCheckContext context) => scoped.Id == Guid.Empty ? ["No scope"] : [];
     }
 
     private sealed class MentionsTrustCheck : IAnswerCheck

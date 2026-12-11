@@ -1,4 +1,3 @@
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -10,17 +9,18 @@ namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate;
 /// </summary>
 internal sealed class TestData
 {
-    private static readonly JsonSerializerOptions ValueOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-
     private readonly Dictionary<string, TestRecord> _records;
 
     private TestData(Dictionary<string, TestRecord> records) => _records = records;
 
     public static TestData Empty { get; } = new(new Dictionary<string, TestRecord>(StringComparer.Ordinal));
 
-    /// <summary>A field's value as an agent reads it: text as it is, a JSON value compact, as search results give it.</summary>
-    public static string Text(JsonNode? value)
-        => value is JsonValue text && text.TryGetValue<string>(out var s) ? s : value?.ToJsonString(ValueOptions) ?? string.Empty;
+    /// <summary>Every record, as <c>data.json</c> gives it.</summary>
+    public IEnumerable<TestRecord> Records => _records.Values;
+
+    /// <summary>The record named <paramref name="name"/>, as <c>data.json</c> gives it.</summary>
+    public bool TryGet(string name, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TestRecord? record)
+        => _records.TryGetValue(name, out record);
 
     /// <summary>The records in <paramref name="root"/>, adding a problem for each one that isn't a record or repeats a name.</summary>
     public static TestData Read(JsonNode? root, string at, List<string> problems)

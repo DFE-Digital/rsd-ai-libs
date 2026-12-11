@@ -24,6 +24,9 @@ public static class CheckNames
     /// <summary>No HTML or bold.</summary>
     public const string PlainMarkdown = "plain-markdown";
 
+    /// <summary>Dates and academic years in words ("14 March 2023", "2023/24"), never as the records store them ("2023-03-14", "202324").</summary>
+    public const string DatesInWords = "dates-in-words";
+
     /// <summary>No UPN, email address, phone number, National Insurance number or date of birth.</summary>
     public const string PersonalData = "personal-data";
 

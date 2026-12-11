@@ -7,7 +7,11 @@ using Microsoft.Extensions.Logging;
 namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate.Running;
 
 /// <summary>The app's agents and own checks, as <c>AddQualityGate</c> registered them.</summary>
-internal sealed record QualityGateSetup(IReadOnlyList<AgentDefinition> Definitions, IReadOnlyCollection<string> OwnChecks);
+internal sealed record QualityGateSetup(IReadOnlyList<AgentDefinition> Definitions, IReadOnlyCollection<string> OwnChecks)
+{
+    /// <summary>The fields each search index gives the agent, from <c>AiAgents:AISearch:Indexes</c>; empty without AISearch.</summary>
+    public IReadOnlyDictionary<string, IReadOnlySet<string>> ContentFieldsByIndex { get; init; } = new Dictionary<string, IReadOnlySet<string>>();
+}
 
 /// <summary>
 /// Reads and checks the test files, sign-offs and guardrail before any model call, then tests each agent and writes the
@@ -64,7 +68,7 @@ internal sealed class QualityGateRunner(
             report = report with { Agents = results, Outcome = results.Max(static r => r.Outcome) };
         }
 
-        var directory = Path.GetFullPath(Path.Combine(settings.ReportsDirectory, runId));
+        var directory = QualityGateReports.RunReportsFolder(settings, runId);
         await QualityGateReports.WriteAsync(report, directory, cancellationToken).ConfigureAwait(false);
         logger.ReportsWritten(directory);
         return report;
@@ -73,7 +77,13 @@ internal sealed class QualityGateRunner(
     /// <summary>Problems with the test files and the agents they name, found before anything costs money.</summary>
     private List<string> FileProblems(TestSuite suite, List<AgentTests> agents, string? only)
     {
-        List<string> problems = [.. suite.Problems, .. suite.CheckProblems(setup.OwnChecks)];
+        List<string> problems =
+        [
+            .. suite.Problems,
+            .. suite.CheckProblems(setup.OwnChecks),
+            .. suite.FieldsTheIndexDoesNotGive(setup.ContentFieldsByIndex),
+            .. TestSuite.CasesMissingSinceBaseline(QualityGateSettings.InAppFolder(settings.BaselinesDirectory), agents),
+        ];
         if (only is not null && agents.Count == 0)
         {
             problems.Add($"There's no folder of test cases for \"{only}\".");

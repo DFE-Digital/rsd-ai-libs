@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using GovUK.Dfe.AI.Agents.Evaluation.Options;
 
 namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate.Running;
 
@@ -138,6 +139,9 @@ internal static class QualityGateReports
     }
 
     /// <summary>A share from 0 to 1 as a whole percentage, e.g. "95%", the same in every culture.</summary>
+    /// <summary>The folder a run's reports are written to: <c>ReportsDirectory/&lt;run id&gt;</c>.</summary>
+    internal static string RunReportsFolder(QualityGateSettings settings, string runId) => Path.GetFullPath(Path.Combine(settings.ReportsDirectory, runId));
+
     internal static string Percent(double share) => string.Create(CultureInfo.InvariantCulture, $"{share * 100:0}%");
 
     private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal).Replace('\n', ' ');

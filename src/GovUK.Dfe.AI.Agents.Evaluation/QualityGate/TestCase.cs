@@ -54,4 +54,8 @@ public sealed record RecordUse(string Record)
 /// <param name="Name">Its name in <c>data.json</c>, e.g. "valley-academy".</param>
 /// <param name="Index">The search index it comes from, e.g. "establishment_index".</param>
 /// <param name="Fields">Its fields, as the index gives them: each a string, or a JSON value.</param>
-public sealed record TestRecord(string Name, string Index, JsonObject Fields);
+public sealed record TestRecord(string Name, string Index, JsonObject Fields)
+{
+    /// <summary>The field's value as the agent reads it (see <see cref="TestEvidence.Text"/>); empty when the record has no such field.</summary>
+    public string Text(string field) => TestEvidence.Text(Fields[field]);
+}

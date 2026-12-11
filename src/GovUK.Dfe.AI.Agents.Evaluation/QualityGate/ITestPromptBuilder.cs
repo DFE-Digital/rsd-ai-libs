@@ -1,4 +1,7 @@
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate;
 
@@ -32,12 +35,26 @@ internal sealed class EvidencePromptBuilder : ITestPromptBuilder
     public ValueTask<TestPrompt> BuildAsync(TestPromptInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        return ValueTask.FromResult(new TestPrompt(input.Case.Question, Render(input.Records)));
+        return ValueTask.FromResult(new TestPrompt(input.Case.Question, TestEvidence.Render(input.Records)));
     }
+}
 
-    /// <summary>Each record as <c>--- index Evidence n ---</c> then a <c>field: value</c> line each; null when there are none.</summary>
-    internal static string? Render(IReadOnlyList<TestRecord> records)
+/// <summary>
+/// Records as an agent reads them, the way the AISearch package gives search results, for your own
+/// <see cref="ITestPromptBuilder"/>.
+/// </summary>
+public static class TestEvidence
+{
+    private static readonly JsonSerializerOptions ValueOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>
+    /// Each record as <c>--- index Evidence n ---</c>, numbered from 1, then a <c>field: value</c> line each; null when
+    /// there are none. Render one index's records at a time (<see cref="TestPromptInput.From"/>) to number them as that
+    /// index's search does.
+    /// </summary>
+    public static string? Render(IReadOnlyList<TestRecord> records)
     {
+        ArgumentNullException.ThrowIfNull(records);
         if (records.Count == 0)
         {
             return null;
@@ -54,10 +71,14 @@ internal sealed class EvidencePromptBuilder : ITestPromptBuilder
             text.Append("--- ").Append(records[i].Index).Append(" Evidence ").Append(i + 1).Append(" ---");
             foreach (var (field, value) in records[i].Fields)
             {
-                text.Append('\n').Append(field).Append(": ").Append(TestData.Text(value));
+                text.Append('\n').Append(field).Append(": ").Append(Text(value));
             }
         }
 
         return text.ToString();
     }
+
+    /// <summary>A field's value as an agent reads it: text as it is, a JSON value compact, as search results give it.</summary>
+    public static string Text(JsonNode? value)
+        => value is JsonValue text && text.TryGetValue<string>(out var s) ? s : value?.ToJsonString(ValueOptions) ?? string.Empty;
 }

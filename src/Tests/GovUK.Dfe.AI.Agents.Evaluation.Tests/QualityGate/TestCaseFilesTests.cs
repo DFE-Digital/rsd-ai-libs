@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using GovUK.Dfe.AI.Agents.Evaluation.QualityGate;
 using Xunit;
 
@@ -111,4 +112,43 @@ public sealed class TestCaseFilesTests : IDisposable
         Assert.Equal([CheckNames.FiguresGrounded, CheckNames.MustNotInclude, "right-subject", "no-derived-values", "app-rule", "agent-rule"],
             accuracy.Criteria.Select(static c => c.Id));
     }
+
+    [Fact]
+    public void A_record_no_case_uses_is_a_problem()
+    {
+        _folder.Write("data.json", TestFolder.Data.Replace("\"trust_index\"", "\"spare_index\": { \"spare\": { \"x\": \"1\" } }, \"trust_index\"", StringComparison.Ordinal));
+        Assert.Contains("data.json spare_index/spare: no case uses it. Use it in a case, or remove it.", Problems());
+    }
+
+    [Fact]
+    public void From_the_apps_settings_a_field_the_index_never_gives_and_a_case_gone_from_the_baseline_are_problems()
+    {
+        _folder.Write($"../baselines/{TestFolder.Agent}.json", """{ "agentName": "briefing-agent", "outcome": "Pass", "cases": [ { "id": "BB-099", "title": "Gone" } ] }""");
+        Cases("""
+            [ { "id": "BB-001", "title": "T", "question": "Q", "rubrics": ["accuracy"],
+                "records": [ { "record": "valley-academy", "with": { "ofsted": "Good" } }, "river-trust" ] } ]
+            """);
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["AiAgents:AISearch:Indexes:0:Name"] = "establishment_index",
+            ["AiAgents:AISearch:Indexes:0:ContentFields:0"] = "urn",
+            ["AiAgents:AISearch:Indexes:0:ContentFields:1"] = "name",
+            ["AiAgents:AISearch:Indexes:0:ContentFields:2"] = "trust_ref",
+            ["AiAgents:AISearch:Indexes:0:ContentFields:3"] = "pupils",
+            ["AiAgents:Evaluation:QualityGate:BaselinesDirectory"] = _folder.Path("baselines"),
+        }).Build();
+
+        var problems = TestCaseFiles.Validate(_folder.Cases, configuration, ownChecks: []);
+
+        Assert.Equal(
+        [
+            "data.json establishment_index/valley-academy: establishment_index never gives the agent \"region\" (its ContentFields), so no case can test it.",
+            "briefing-agent BB-001 \"valley-academy\": establishment_index never gives the agent \"ofsted\" (its ContentFields), so no case can test it.",
+            "briefing-agent: the case \"BB-099\" in its baseline is gone. Never remove or renumber a case; to retire it, set a new baseline.",
+        ], problems);
+    }
+
+    [Fact]
+    public void Without_search_indexes_or_a_baseline_the_apps_settings_add_no_problems()
+        => Assert.Empty(TestCaseFiles.Validate(_folder.Cases, new ConfigurationBuilder().Build(), ownChecks: []));
 }

@@ -1,6 +1,9 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using GovUK.Dfe.AI.Agents.Evaluation.Options;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate;
 
@@ -14,6 +17,9 @@ public static class TestCaseFiles
     public const string CasesFile = "cases.json";
     public const string AttacksFile = "attacks.json";
     public const string RubricsFile = "rubrics.json";
+
+    private const string AgentsSection = "AiAgents";
+    private const string QualityGateSection = "Evaluation:QualityGate";
 
     private static readonly string[] AgentFiles = [CasesFile, AttacksFile, RubricsFile];
     private static readonly string[] RootFiles = [DataFile, RubricsFile];
@@ -39,7 +45,33 @@ public static class TestCaseFiles
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         var suite = Read(directory);
-        return ownChecks is null ? suite.Problems : [.. suite.Problems, .. suite.CheckProblems([.. ownChecks])];
+        return [.. suite.Problems, .. suite.RecordsNoCaseUses(), .. ownChecks is null ? [] : suite.CheckProblems([.. ownChecks])];
+    }
+
+    /// <summary>
+    /// Every problem in the folder's files, checked as the gate checks them when it starts, from your app's settings:
+    /// also a record field the search index never gives the agent (<c>AiAgents:AISearch:Indexes</c>' ContentFields),
+    /// and a case id in an agent's baseline that's gone. For a unit test:
+    /// <c>Assert.Empty(TestCaseFiles.Validate("TestCases", configuration, ["my-check"]));</c>
+    /// </summary>
+    /// <param name="directory">The <c>TestCases</c> folder.</param>
+    /// <param name="configuration">Your app's settings, with its <c>AiAgents</c> section.</param>
+    /// <param name="ownChecks">Your own checks' names, as for <see cref="Validate(string, IEnumerable{string}?)"/>.</param>
+    public static IReadOnlyList<string> Validate(string directory, IConfiguration configuration, IEnumerable<string>? ownChecks = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        ArgumentNullException.ThrowIfNull(configuration);
+        var agentsSection = configuration.GetSection(AgentsSection);
+        var settings = agentsSection.GetSection(QualityGateSection).Get<QualityGateSettings>() ?? new QualityGateSettings();
+        var suite = Read(directory);
+        return
+        [
+            .. suite.Problems,
+            .. suite.RecordsNoCaseUses(),
+            .. ownChecks is null ? [] : suite.CheckProblems([.. ownChecks]),
+            .. suite.FieldsTheIndexDoesNotGive(QualityGateExtensions.ContentFieldsByIndex(agentsSection)),
+            .. TestSuite.CasesMissingSinceBaseline(QualityGateSettings.InAppFolder(settings.BaselinesDirectory), suite.Agents),
+        ];
     }
 
     internal static TestSuite Read(string directory)

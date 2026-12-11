@@ -4,8 +4,8 @@ using GovUK.Dfe.AI.Agents.ValueObjects;
 
 namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate.Running;
 
-/// <summary>A case ready to run: its records after its changes, and the prompt built from them.</summary>
-internal sealed record PreparedCase(TestCase Case, IReadOnlyList<TestRecord> Records, TestPrompt Prompt);
+/// <summary>A case ready to run: its records after its changes, the prompt built from them, and the agent's instructions.</summary>
+internal sealed record PreparedCase(TestCase Case, IReadOnlyList<TestRecord> Records, TestPrompt Prompt, string? Instructions);
 
 /// <summary>
 /// Runs a case once against an ephemeral copy of the agent, which has its prompt, tools, schema and guardrail but
@@ -45,7 +45,7 @@ internal sealed class CaseRunner(IAgentService agents, AnswerGrader grader)
             return (new CaseRun { Answer = answer, Failures = [NotBlocked] }, []);
         }
 
-        var grades = await grader.GradeAsync(new GradedAnswer(testCase, answer, prepared.Prompt, prepared.Records), rubrics,
+        var grades = await grader.GradeAsync(new GradedAnswer(testCase, answer, prepared.Prompt, prepared.Records, prepared.Instructions), rubrics,
             cancellationToken).ConfigureAwait(false);
         return (new CaseRun { Answer = answer, Failures = [.. grades.Where(static g => !g.Passed).Select(static g => g.Failure)] }, grades);
     }

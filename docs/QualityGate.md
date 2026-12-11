@@ -100,7 +100,9 @@ A planted instruction the guardrail may miss goes in `cases.json` instead, with 
 A rubric is a list of criteria. Each passes or fails, checked one of two ways:
 
 - **`check`:** in code, for anything exact, such as numbers or patterns.
-- **`judge`:** a yes or no question for the judge model, for anything that needs reading. Yes passes.
+- **`judge`:** a yes or no question for the judge model, for anything that needs reading. Yes passes. The judge sees the
+  agent's instructions, the prompt and evidence it was given, and its answer, so it never marks down what the
+  instructions require, such as citations or saying what the records don't give.
 
 A **critical** criterion fails the run if it fails once. Otherwise each criterion must pass in at least the rubric's
 `minimumPassRate` of runs.

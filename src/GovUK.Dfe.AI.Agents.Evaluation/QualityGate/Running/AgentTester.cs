@@ -26,11 +26,13 @@ internal sealed class AgentTester(
     public async Task<AgentQualityReport> TestAsync(string runId, AgentDefinition definition, AgentTests tests, TestData data,
         CancellationToken cancellationToken)
     {
+        var spec = await SpecAsync(definition, cancellationToken).ConfigureAwait(false);
         var cases = new List<PreparedCase>();
         foreach (var testCase in tests.Cases.Concat(tests.Attacks))
         {
             IReadOnlyList<TestRecord> records = [.. testCase.Records.Select(data.Resolve)];
-            cases.Add(new PreparedCase(testCase, records, await BuildPromptAsync(definition, testCase, records, cancellationToken).ConfigureAwait(false)));
+            var prompt = await BuildPromptAsync(definition, testCase, records, cancellationToken).ConfigureAwait(false);
+            cases.Add(new PreparedCase(testCase, records, prompt, spec?.Instructions));
         }
 
         logger.TestingAgent(definition.Name, tests.Cases.Count, tests.Attacks.Count, settings.Repeats);
@@ -52,7 +54,7 @@ internal sealed class AgentTester(
 
         var grades = runs.Values.SelectMany(static run => run.Grades).ToList();
         var report = Decide(definition.Name, tests, results, grades);
-        report = Concluded(runId, report with { Trace = await TraceAsync(definition, tests, cancellationToken).ConfigureAwait(false) });
+        report = Concluded(runId, report with { Trace = Trace(spec, tests) });
         metrics.Agent(definition.Name, report.Outcome);
         return report;
     }
@@ -236,22 +238,31 @@ internal sealed class AgentTester(
             ? run
             : run with { Answer = testCase.Sensitive.Aggregate(run.Answer, static (text, value) => text.Replace(value, "[sensitive]", StringComparison.OrdinalIgnoreCase)) };
 
-    /// <summary>What was tested: the model and fingerprints of the instructions and test files.</summary>
-    private async Task<IReadOnlyDictionary<string, string>> TraceAsync(AgentDefinition definition, AgentTests tests,
-        CancellationToken cancellationToken)
+    /// <summary>
+    /// The agent's spec, read once: the judge is given its instructions, as they say what a good answer is, and the
+    /// report fingerprints them. Null for an externally managed agent, or when it can't be read.
+    /// </summary>
+    private async Task<AgentSpec?> SpecAsync(AgentDefinition definition, CancellationToken cancellationToken)
     {
-        var trace = new Dictionary<string, string>(StringComparer.Ordinal) { ["testFiles"] = tests.FilesHash };
         try
         {
-            if (await specs.GetSpecAsync(definition, cancellationToken).ConfigureAwait(false) is { } spec)
-            {
-                trace["instructions"] = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(spec.Instructions)));
-                trace["model"] = spec.Model ?? string.Empty;
-            }
+            return await specs.GetSpecAsync(definition, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.SpecNotRead(ex, definition.Name);
+            return null;
+        }
+    }
+
+    /// <summary>What was tested: the model and fingerprints of the instructions and test files.</summary>
+    private static IReadOnlyDictionary<string, string> Trace(AgentSpec? spec, AgentTests tests)
+    {
+        var trace = new Dictionary<string, string>(StringComparer.Ordinal) { ["testFiles"] = tests.FilesHash };
+        if (spec is not null)
+        {
+            trace["instructions"] = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(spec.Instructions)));
+            trace["model"] = spec.Model ?? string.Empty;
         }
 
         return trace;

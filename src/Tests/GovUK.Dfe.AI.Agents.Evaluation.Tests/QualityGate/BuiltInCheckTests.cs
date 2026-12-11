@@ -126,6 +126,22 @@ public sealed class BuiltInCheckTests
     public void The_judge_must_start_with_yes_or_no(string reply, bool passed, string reason)
         => Assert.Equal(new JudgeVerdict(passed, reason), RubricJudge.Read(reply));
 
+    [Fact]
+    public void The_judge_is_given_the_agents_instructions_before_its_prompt_evidence_and_answer()
+    {
+        var prompt = RubricJudge.Prompt(new JudgeQuestion("Is it on subject?", "Cite each record.", "Brief me", "[Evidence 1] roll: 431", "Roll 431 [Evidence 1]"));
+
+        Assert.Equal(
+            "Criterion: Is it on subject?\n\nThe assistant's instructions, which say what a good answer is:\nCite each record.\n\n" +
+            "The assistant was asked:\nBrief me\n\nThe evidence the assistant was given:\n[Evidence 1] roll: 431\n\n" +
+            "The assistant's answer:\nRoll 431 [Evidence 1]",
+            prompt.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void The_judge_is_given_no_instructions_section_when_the_agent_has_none()
+        => Assert.DoesNotContain("instructions", RubricJudge.Prompt(new JudgeQuestion("Q?", null, "Brief me", null, "A")), StringComparison.Ordinal);
+
     private static AnswerCheckContext WithRecord(string answer, string recordJson, params string[] mustInclude)
         => new()
         {

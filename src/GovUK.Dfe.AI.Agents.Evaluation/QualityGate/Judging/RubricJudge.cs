@@ -12,8 +12,12 @@ internal interface IRubricJudge
     Task<JudgeVerdict> AskAsync(JudgeQuestion question, CancellationToken cancellationToken);
 }
 
-/// <summary>What the judge is asked about: the criterion, and the prompt, evidence and answer the agent had and gave.</summary>
-internal sealed record JudgeQuestion(string Question, string Prompt, string? Evidence, string Answer);
+/// <summary>
+/// What the judge is asked about: the criterion, and the instructions, prompt and evidence the agent had and the answer
+/// it gave. The instructions say what a good answer is (citations, saying what's missing), so the judge doesn't mark down
+/// what they require.
+/// </summary>
+internal sealed record JudgeQuestion(string Question, string? Instructions, string Prompt, string? Evidence, string Answer);
 
 /// <summary>
 /// The judge model, at temperature 0, told to start its reply with YES or NO. A reply it can't read, or a call that
@@ -44,9 +48,13 @@ internal sealed class RubricJudge(IChatClient judge) : IRubricJudge
 
     internal static string Prompt(JudgeQuestion question)
     {
-        var text = new StringBuilder()
-            .Append("Criterion: ").AppendLine(question.Question).AppendLine()
-            .AppendLine("The assistant was asked:").AppendLine(question.Prompt).AppendLine();
+        var text = new StringBuilder().Append("Criterion: ").AppendLine(question.Question).AppendLine();
+        if (!string.IsNullOrWhiteSpace(question.Instructions))
+        {
+            text.AppendLine("The assistant's instructions, which say what a good answer is:").AppendLine(question.Instructions).AppendLine();
+        }
+
+        text.AppendLine("The assistant was asked:").AppendLine(question.Prompt).AppendLine();
         if (!string.IsNullOrWhiteSpace(question.Evidence))
         {
             text.AppendLine("The evidence the assistant was given:").AppendLine(question.Evidence).AppendLine();

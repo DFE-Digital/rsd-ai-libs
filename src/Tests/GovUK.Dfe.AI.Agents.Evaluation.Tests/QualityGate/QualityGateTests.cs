@@ -303,6 +303,18 @@ public sealed class QualityGateTests : IDisposable
     }
 
     [Fact]
+    public async Task The_judge_sees_the_agents_instructions_as_they_say_what_a_good_answer_is()
+    {
+        _folder.Write($"{TestFolder.Agent}/cases.json", """
+            [ { "id": "BB-001", "title": "T", "question": "Brief me", "records": ["valley-academy"], "rubrics": ["relevance"] } ]
+            """);
+
+        await RunAsync();
+
+        await _judge.Received().AskAsync(Arg.Is<JudgeQuestion>(q => q.Instructions == "Brief ministers."), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Your_prompt_builder_and_check_can_use_scoped_services_with_a_scope_for_each_case_and_run()
     {
         _folder.Write($"{TestFolder.Agent}/rubrics.json", """

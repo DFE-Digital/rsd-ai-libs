@@ -91,10 +91,15 @@ public static class QualityGateConsole
     // The gate's result first, so it's the one line to read: e.g. "Quality gate: FAIL (1 of 2 agents failed)".
     private static string Overall(QualityGateReport report)
     {
+        var summary = $"Quality gate: {Label(report.Outcome)}";
+        if (report.Agents.Count == 0)
+        {
+            return summary;
+        }
+
         var failed = report.Agents.Count(static agent => agent.Outcome == QualityGateOutcome.Fail);
-        return report.Agents.Count == 0
-            ? $"Quality gate: {Label(report.Outcome)}"
-            : $"Quality gate: {Label(report.Outcome)} ({failed} of {report.Agents.Count} {(report.Agents.Count == 1 ? "agent" : "agents")} failed)";
+        var noun = report.Agents.Count == 1 ? "agent" : "agents";
+        return $"{summary} ({failed} of {report.Agents.Count} {noun} failed)";
     }
 
     private static string Label(QualityGateOutcome outcome) => outcome switch

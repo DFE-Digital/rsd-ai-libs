@@ -265,9 +265,6 @@ The cases most agents need. Copy and replace the content.
 - **Small judge questions:** one fact each, yes or no. Check them against a person's verdicts on 20 to 30 answers.
 - **Never lower a bar to pass.** Fix the agent.
 
-Responsible AI: testing needs only rubrics. How rubrics, runtime protections and sign-offs meet the UK Government AI
-Playbook is in [Responsible AI](ResponsibleAI.md).
-
 ## For maintainers
 
 Evaluation 0.1.0 replaced the Responsible AI quality gate (checks by principle, policy, risk acceptances, files by

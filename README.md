@@ -48,16 +48,14 @@ Guides that cover every package:
 | [Telemetry](docs/Telemetry.md)            | Every metric the packages record, and standard Application Insights queries to use in your app |
 | [Limits](docs/Limits.md)                  | The limits a run works within, set by the library and by Azure AI Foundry                      |
 | [Settings](docs/Settings.md)              | Every `AiAgents` setting in the core package, with its default                                 |
-| [Responsible AI](docs/ResponsibleAI.md)   | How the library supports the UK Government AI Playbook                                         |
 | [Quality gate](docs/QualityGate.md) | **Everything to test an agent:** test data, cases, rubrics, examples, the result, CI/CD |
 | [Security review](docs/SecurityReview.md) | Each trust boundary, what to check in your deployment, and a sign-off checklist                |
 
-## UK Government AI Playbook
+## Responsible AI
 
-How the libraries help meet the
-[AI Playbook for the UK Government](https://www.gov.uk/government/publications/ai-playbook-for-the-uk-government), and
-what stays with the service team: see
-[Responsible AI](docs/ResponsibleAI.md#how-the-playbooks-principles-are-met).
+Follow the [AI Playbook for the UK Government](https://www.gov.uk/government/publications/ai-playbook-for-the-uk-government).
+What the library provides for each principle, and what stays with your service, is in the
+[Security review](docs/SecurityReview.md#ai-playbook-principles).
 
 ## Build and test
 

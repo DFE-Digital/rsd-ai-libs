@@ -279,6 +279,24 @@ block, a Prompt Shields block, and non-zero token and cost metrics. Keep the res
 | 7.2 | Log access and retention are set                                                                                                 | Workspace settings                          |            |
 | 8.1 | Each package upgrade is checked against the services in a test environment                                                       | Upgrade results                             |            |
 
+## AI Playbook principles
+
+For reviewers, e.g. at a service assessment or for the DPIA and ATRS record. Follow the
+[AI Playbook for the UK Government](https://www.gov.uk/government/publications/ai-playbook-for-the-uk-government);
+this table shows what the library provides for each principle and what your service must still do. Your service team
+stays accountable for meeting each principle. Answers are tested with the [quality gate](QualityGate.md).
+
+| Principle | The library provides | Your service must still |
+| --- | --- | --- |
+| 1. Know AI's limits | Required citations | Tell users what the tool can't do |
+| 2. Lawful, ethical and responsible | Personal data removed before the model sees it; nothing sensitive in telemetry; no run history stored in Foundry ([what is stored](#what-foundry-stores)) | Complete a DPIA and equality impact assessment |
+| 3. Secure | Entra ID only; tools denied by default; evidence fenced against prompt injection; model HTML shown as text; guardrails checked at startup | Threat model and this review's [checklist](#sign-off-checklist) |
+| 4. Meaningful human control | Approval before tools that change things; every answer traceable by run ID | Decide which decisions a person reviews, label AI answers, collect users' feedback |
+| 5. Full life cycle | Every release tested against rubrics and a baseline, with sign-offs; agent versions and pins; drift warnings; live quality scores | Plan ownership, model upgrades and retirement |
+| 6. Right tool | Token and cost metrics per app and agent; cost caps per run | Show AI beats a simpler option |
+| 7. Open and collaborative | Reports trace the model, prompts, rubrics and test data; open source; OpenTelemetry standard names | Publish an ATRS record |
+| 8 to 10. Commercial, skills, policy | Quota and concurrency limits; readmes | Contracts, training, DfE AI governance |
+
 ## Known limits
 
 - A Foundry guardrail isn't relied on to scan evidence or the output of tools this app runs; the app-side scans do that.

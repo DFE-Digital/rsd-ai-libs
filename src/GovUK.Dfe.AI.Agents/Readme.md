@@ -1,31 +1,27 @@
 # GovUK.Dfe.AI.Agents
 
-Run Azure AI Foundry agents from .NET: one at a time, streamed, in parallel or in sequence. Every run is checked,
-size-limited and concurrency-limited, and records its tokens and cost. Run history stays in the app; agent definitions
-and versions are stored in Foundry.
+Run Azure AI Foundry agents from .NET. Every run is checked, size-limited and concurrency-limited, and records its
+tokens and cost. Run history stays in your app; agent definitions and versions are stored in Foundry.
 
 ## Packages
 
 Install core, plus only the add-ons you need.
 
-| Package                                                                                                                               | Adds                                                     | Register with             |
-| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------- |
-| `GovUK.Dfe.AI.Agents`                                                                                                                 | Agents, versions, runs, answer checks, limits, telemetry | `AddAgents(...)`          |
-| [`GovUK.Dfe.AI.Agents.Mcp`](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/src/GovUK.Dfe.AI.Agents.Mcp/Readme.md)               | Tools from your own MCP servers                          | `.AddMcpServers()`        |
-| [`GovUK.Dfe.AI.Agents.AISearch`](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/src/GovUK.Dfe.AI.Agents.AISearch/Readme.md)     | Evidence from Azure AI Search, with citations            | `.AddAISearch()`          |
-| [`GovUK.Dfe.AI.Agents.Evaluation`](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/src/GovUK.Dfe.AI.Agents.Evaluation/Readme.md) | A judge model that scores answers                        | `.AddQualityEvaluation()` |
-| [`GovUK.Dfe.AI.Agents.Guardrails`](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/src/GovUK.Dfe.AI.Agents.Guardrails/Readme.md) | Foundry guardrails on your models or agents              | `.AddGuardrails()`        |
+| Package                                                                                                                               | Adds                                          | Register with             |
+| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------- |
+| `GovUK.Dfe.AI.Agents`                                                                                                                 | Agents, runs, answer checks, limits, telemetry | `AddAgents(...)`          |
+| [`GovUK.Dfe.AI.Agents.Mcp`](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/src/GovUK.Dfe.AI.Agents.Mcp/Readme.md)               | Tools from your own MCP servers               | `.AddMcpServers()`        |
+| [`GovUK.Dfe.AI.Agents.AISearch`](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/src/GovUK.Dfe.AI.Agents.AISearch/Readme.md)     | Evidence from Azure AI Search, with citations | `.AddAISearch()`          |
+| [`GovUK.Dfe.AI.Agents.Evaluation`](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/src/GovUK.Dfe.AI.Agents.Evaluation/Readme.md) | Testing before release, and live scoring      | `.AddQualityGate()`       |
+| [`GovUK.Dfe.AI.Agents.Guardrails`](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/src/GovUK.Dfe.AI.Agents.Guardrails/Readme.md) | Foundry guardrails on your models or agents   | `.AddGuardrails()`        |
 
 ## What you need
 
-| Need                        | Details                                                                                                                                                                      |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| .NET 10                     | The packages target `net10.0`                                                                                                                                                |
-| An Azure AI Foundry project | With a model deployment, or a connection to one, e.g. `myconnection/gpt-5.1`                                                                                                 |
-| An identity                 | The app's managed identity or a service principal, with **Foundry User** on the project ([roles](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Access.md#roles)) |
-| Somewhere for telemetry     | Application Insights or any OpenTelemetry backend: startup fails unless token usage is recorded                                                                              |
-
-Each add-on's readme lists anything more it needs.
+- .NET 10.
+- An Azure AI Foundry project with a model deployment, or a connection to one, e.g. `myconnection/gpt-5.1`.
+- An identity with **Foundry User** on the project: the app's managed identity (recommended) or a service principal.
+  See [Access](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Access.md).
+- Application Insights or another OpenTelemetry backend: startup fails unless token usage is recorded.
 
 ## Quick start
 
@@ -33,7 +29,7 @@ Each add-on's readme lists anything more it needs.
 
 ```sh
 dotnet add package GovUK.Dfe.AI.Agents
-dotnet add package Azure.Monitor.OpenTelemetry.AspNetCore   # sends token usage to Application Insights
+dotnet add package Azure.Monitor.OpenTelemetry.AspNetCore
 ```
 
 ### 2. Configure
@@ -53,24 +49,19 @@ dotnet add package Azure.Monitor.OpenTelemetry.AspNetCore   # sends token usage 
 }
 ```
 
-- Give the app's identity the **Foundry User** role on the Foundry project ([all roles](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Access.md#roles)).
-- Sign in with a [managed identity](#credentials-and-roles) (recommended), or a client secret as the fallback.
-- Set each prompt file to _Copy to output directory_.
-- Defaults: runs time out after 300 seconds (`RunTimeout`), and at most 10 run at once per instance (`MaxRunsPerInstance`).
-  Override either under `AiAgents`.
+Set each prompt file to _Copy to output directory_. Every other setting has a default:
+see [Settings](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Settings.md).
 
 ### 3. Register
 
 ```csharp
-using GovUK.Dfe.AI.Agents.Diagnostics;   // AgentTelemetry
+builder.Services.AddAgents(builder.Configuration, agents => agents
+    .AddAgents(BriefingAgents.All)
+    .UseCredential(new ManagedIdentityCredential()));   // in Azure; DefaultAzureCredential locally
 
-builder.Services.AddAgents(builder.Configuration, agents => agents.AddAgents(BriefingAgents.All));
-
-// Required: startup fails unless token usage is recorded.
 builder.Services.AddOpenTelemetry()
-    .ConfigureResource(r => r.AddService("briefing-tool"))
     .UseAzureMonitor()
-    .WithTracing(t => t.AddSource(AgentTelemetry.SourceName))
+    .WithTracing(t => t.AddSource(AgentTelemetry.SourceName))    // GovUK.Dfe.AI.Agents.Diagnostics
     .WithMetrics(m => m.AddMeter(AgentTelemetry.SourceName));
 ```
 
@@ -79,8 +70,6 @@ A missing or invalid setting fails startup with one error listing every problem.
 ### 4. Define agents
 
 ```csharp
-using GovUK.Dfe.AI.Agents.ValueObjects;
-
 public sealed record OfstedFindings(string Rating, IReadOnlyList<string> Strengths);
 
 public static class BriefingAgents
@@ -99,9 +88,6 @@ public static class BriefingAgents
 ### 5. Run
 
 ```csharp
-using GovUK.Dfe.AI.Agents.Extensions;            // ReadOutputAs
-using GovUK.Dfe.AI.Agents.Services.Interfaces;   // IAgentService
-
 public sealed class BriefingService(IAgentService agents)
 {
     public async Task<string> CreateAsync(string urn, string report, CancellationToken ct)
@@ -110,256 +96,84 @@ public sealed class BriefingService(IAgentService agents)
             evidence: report, cancellationToken: ct);
         var findings = ofsted.ReadOutputAs<OfstedFindings>();
 
-        var briefing = await agents.RunAsync(BriefingAgents.Synthesis, $"Write a one-page briefing. Rating: {findings.Rating}.",
+        var briefing = await agents.RunAsync(BriefingAgents.Synthesis, $"Write a briefing. Rating: {findings.Rating}.",
             evidence: ofsted.Output, cancellationToken: ct);
         return briefing.Output!;
     }
 }
 ```
 
-Instructions go in `prompt`. Untrusted material (documents, search results, other agents' output) goes in `evidence`,
-fenced as data so it can't act as an instruction.
-
-`AddAgents` and every add-on's `Add…()` are in `Microsoft.Extensions.DependencyInjection`. The types you'll use most:
-
-| `using GovUK.Dfe.AI.Agents…`                     | For                                                                                                      |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `.ValueObjects`                                  | `AgentDefinition`, `AgentOutputSchema`, `AgentResult`, `AgentEvidence`, `AgentStreamUpdate`, `AgentSpec` |
-| `.Services.Interfaces`                           | `IAgentService` (and the lower-level `IAgentRunnerService`, `IAgentRuntimeService`)                      |
-| `.Extensions`                                    | `ReadOutputAs<T>()`, `ToTokenUsageSummary()`                                                             |
-| `.Tools` / `.Tools.Interfaces`                   | `AgentTool` / `IAgentToolProvider`, `IToolCallApprover`                                                  |
-| `.Privacy`                                       | `PatternRedactor`, `IAgentInputRedactor`                                                                 |
-| `.Quality.Interfaces`                            | `IAgentRunEvaluator`, which scores sampled live answers                                                  |
-| `.Context` / `.Extensibility.Interfaces`         | `AgentContext`, `IContextRetriever` / `IAgentRunObserver`, `IAgentsPackage`, `IGuardrailCheck`           |
-
-## What happens in a run
-
-1. **Version:** each definition becomes an agent version in Foundry, which stores its instructions, tools and output
-   schema; unchanged definitions reuse theirs. Old versions stay unless `KeepLatestVersions` is set
-   ([what Foundry stores](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/SecurityReview.md#what-foundry-stores)).
-2. **Slot:** the run waits for a free concurrency slot.
-3. **Send:** prompt and evidence are redacted, evidence is cut to size and fenced, and both are sent. Calls are
-   stateless: the run's history stays in your app.
-4. **Tools:** tool calls run in your app with your credential; Foundry never sees a tool's address or credential.
-5. **Check:** the answer is checked and cleaned; a failed check gets one retry.
-6. **Record:** tokens, cost, duration and any error type go to telemetry.
+Put instructions in the prompt, and anything untrusted (documents, search results, other agents' answers) in
+`evidence`: it's fenced as data, so it can't act as an instruction.
 
 ## Running agents
 
-| `IAgentService` method                                                        | Use for                                         | When an agent fails                                          |
-| ----------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------ |
-| `RunAsync(definition, prompt, evidence)`                                      | One agent                                       | Throws                                                       |
-| `RunStreamingAsync(definition, prompt, evidence)`                             | One agent, its answer shown as it's written     | Throws at the end                                            |
-| `RunParallelAsync(definitions, resolvePrompt, context, resolveEvidence: ...)` | Independent agents                              | It gets a fallback result; the others carry on               |
-| `RunSequentialAsync(definitions, resolvePrompt, initialInput, context)`       | A chain, e.g. draft then review                 | It gets a fallback; the next agent gets the last good output |
-| `ProvisionAsync(definitions)`                                                 | A [provisioning job](#centrally-managed-agents) | Throws                                                       |
+| `IAgentService`              | Use for                                     | When an agent fails                                   |
+| ---------------------------- | ------------------------------------------- | ----------------------------------------------------- |
+| `RunAsync`                   | One agent                                   | Throws                                                |
+| `RunStreamingAsync`          | One agent, its answer shown as it's written | Throws at the end                                     |
+| `RunParallelAsync`           | Independent agents                          | It gets a fallback result; the others carry on        |
+| `RunSequentialAsync`         | A chain, e.g. draft then review             | It gets a fallback; the next gets the last good answer |
+| `ProvisionAsync`             | A [provisioning job](#environments-and-versions) | Throws                                           |
 
-- Results come back in the order of the definitions; `results.ToTokenUsageSummary()` totals tokens and cost.
-- Pass `shouldSuppress: _ => false` to throw instead of returning fallbacks (this cancels the other agents).
+`results.ToTokenUsageSummary()` totals tokens and cost.
 
-| `AgentDefinition` property      | Meaning                                                                                                                                                  |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Name`                          | The agent's name in Foundry; unique per app if the project is shared                                                                                     |
-| `SystemPromptKey`               | Its key under `PromptFiles:SystemPrompts`                                                                                                                |
-| `IsManagedAgent`                | `true` (default): kept and reused. `false`: created and deleted on every run                                                                             |
-| `AllowedTools`                  | The only tools it may call. Empty (default): none                                                                                                        |
-| `ToolsRequiringApproval`        | Tools that run only once a person approves ([how](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/ResponsibleAI.md#a-person-approves-changes)) |
-| `OutputSchema`                  | A strict JSON schema for a typed answer; read it with `ReadOutputAs<T>()`. No dictionaries: use a list of records with a key                             |
-| `Validate`, `RequiredCitations` | [Answer checks](#answer-checks)                                                                                                                          |
-| `PresentOutput`                 | [Checked as users see it](#checked-as-users-see-it)                                                                                                      |
+| `AgentDefinition`          | Meaning                                                                                       |
+| -------------------------- | --------------------------------------------------------------------------------------------- |
+| `Name`                     | The agent's name in Foundry, unique per app                                                   |
+| `SystemPromptKey`          | Its key under `PromptFiles:SystemPrompts`                                                     |
+| `IsManagedAgent`           | `true` (default): kept and reused. `false`: created and deleted on every run                  |
+| `AllowedTools`             | The only tools it may call. Empty (default): none                                             |
+| `ToolsRequiringApproval`   | Tools that run only once a person approves ([how](#a-person-approves-tool-calls))             |
+| `OutputSchema`             | A strict JSON schema for a typed answer, read with `ReadOutputAs<T>()`                        |
+| `Validate`                 | An [answer check](#answer-checks)                                                             |
+| `RequiredCitations`        | `true` (default): the model must cite numbered evidence, and readers see links to the sources |
+| `PresentOutput`            | [Checked as users see it](#checked-as-users-see-it)                                           |
 
-### Streaming
+**Streaming:** `await foreach (var update in agents.RunStreamingAsync(...))` gives `update.Text` as it's written and
+`update.Result` last. Checks run at the end, so a failed check throws with no retry: discard what you showed.
 
-For a chat screen, show the answer as it's written:
+**Tools:** implement `IAgentToolProvider` and add it with `agents.AddTools(...)`; your app runs the calls with its own
+credential, so Foundry never sees a tool's address or credential. For MCP servers, use the Mcp add-on.
 
-```csharp
-await foreach (var update in agents.RunStreamingAsync(BriefingAgents.Synthesis, question, evidence, ct))
-{
-    if (update.Text is { } text) await response.WriteAsync(text, ct);   // the next piece, already cleaned
-    if (update.Result is { } result) LogCost(result);                    // last: tokens, cost, RunId
-}
-```
-
-- Same slots, limits, tools, redaction, cleaning and telemetry as `RunAsync`. Stop reading to cancel.
-- Checks run at the end; the answer is already shown, so a failed check throws with no retry. Discard what you showed.
-- `result.Output` is exactly the pieces joined, including any text written before a tool call, so checks cover
-  everything shown. An agent that a tool or observer runs never streams into the answer.
-- A JSON answer (an `OutputSchema`, or any answer starting with `{`) comes as one piece at the end, once its citations
-  are placed inside its strings, so it always reads with `ReadOutputAs<T>()`.
-- Single runs only. For a chain, run the earlier agents with `RunSequentialAsync`, then stream the last.
-
-### Tools and other agents
-
-- **Web search:** `agents.AddTools("news-agent", new WebSearchToolProvider())`, biased towards London by default. For
-  a different town per run, use a temporary agent:
-
-  ```csharp
-  var tools = await new WebSearchToolProvider(WebSearchLocation.ForCity(trust.Town)).GetToolsAsync(ct);   // IAgentRuntimeService runtime
-  var news = await runtime.RunEphemeralAsync(
-      new AgentSpec { Name = "trust-news", Instructions = "Find recent local news about the trust and its schools. Cite each source.", Tools = tools },
-      $"Recent news about {trust.Name} in {trust.Town}.", cancellationToken: ct);
-  ```
-
-- **Your own tools:** implement `IAgentToolProvider` returning `AgentTool.Function(name, description, jsonSchema)`, and
-  add it with `agents.AddTools(...)`; your app runs the calls. For MCP servers, use the Mcp add-on.
-- **Agents built in code:** subclass `ManagedAgentProviderBase` and add it with `agents.AddAgentProvider<T>()`.
-- **User prompt templates:** `PromptFiles:UserPrompts` files with `{{Name}}` placeholders, filled with
-  `IPromptTemplateBuilder.Build("Key", values)`. Values aren't fenced: put untrusted text in evidence.
+| Also available                 | How                                                                                                            |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Web search                     | `agents.AddTools("news-agent", new WebSearchToolProvider())`; `WebSearchLocation.ForCity(town)` for another place |
+| A one-off agent                | `IAgentRuntimeService.RunEphemeralAsync(new AgentSpec { ... }, prompt)`, deleted after its run                  |
+| Clean up after a crash         | `runtime.DeleteOrphanedEphemeralAgentsAsync(TimeSpan.FromMinutes(30), ct)` on a schedule; needs `RunTimeout`   |
+| Agents built in code           | Subclass `ManagedAgentProviderBase`, add with `agents.AddAgentProvider<T>()`                                    |
+| User prompt templates          | `PromptFiles:UserPrompts` with `{{Name}}` placeholders, filled by `IPromptTemplateBuilder.Build("Key", values)`; values aren't fenced |
+| Cost per run                   | `"Pricing": { "Models": { "gpt-5.1": { "CostPer1kTokensInput": 0.001, "CostPer1kTokensOutput": 0.008 } } }`, then `result.Cost` |
 
 ## Answer checks
 
-`Validate` returns why an answer is wrong, or `null` if it's fine. A failed check is sent back once with the reason;
+`Validate` returns why an answer is wrong, or `null` if it's fine. A failed answer is sent back once with the reason;
 if it fails again, the run fails.
 
 ```csharp
-public static readonly AgentDefinition Ofsted = new("ofsted-agent", "Ofsted")
-{
-    OutputSchema = AgentOutputSchema.For<OfstedFindings>("ofsted_findings"),
-    Validate = r => r.ReadOutputAs<OfstedFindings>().Rating is "Outstanding" or "Good" or "Requires improvement" or "Inadequate"
-        ? null : "Rating must be an Ofsted grade.",
-};
+Validate = r => r.ReadOutputAs<OfstedFindings>().Rating is "Outstanding" or "Good" or "Requires improvement" or "Inadequate"
+    ? null : "Rating must be an Ofsted grade.",
 ```
 
-### Citations
-
-When evidence is numbered, as search results are, `RequiredCitations` decides what readers see:
-
-| `RequiredCitations` | The model must                                    | Readers see                                                        |
-| ------------------- | ------------------------------------------------- | ------------------------------------------------------------------ |
-| `true` (default)    | Cite as `[Evidence n]`, only evidence that exists | `[link to the source]`, or `[its text]` when it has no web address |
-| `false`             | Nothing                                           | No citations: any the model writes are removed                     |
-
-- Pass a search result itself as evidence (`evidence: searchResult`, not `searchResult.Text`) so its sources come too.
-- Citations change only after the checks; `Validate` and run observers still see `[Evidence n]`.
-- Your own evidence can carry sources: `new AgentEvidence(text, [new EvidenceSource(1, "Trust record", link)])`.
+Every answer is also cleaned so it's safe to show as Markdown or HTML: images become their alt text, HTML the model
+writes is shown as text, and links without a full `https://` address become text.
 
 ### Checked as users see it
 
-If your app changes the answer before showing it, e.g. reads a marker such as `{{city: Exampleton}}` and takes it
-out, or removes a section, give the same step as `PresentOutput`:
+If your app changes the answer before showing it, e.g. removes a marker, give that step as `PresentOutput`:
 
 ```csharp
-public static readonly AgentDefinition Briefing = new("briefing-agent", "Briefing")
-{
-    PresentOutput = BriefingPresenter.AsShown,   // the function your app uses before showing the answer
-};
+PresentOutput = BriefingPresenter.AsShown,
 ```
 
-- **The quality gate's checks and judge**, and the judge on sampled live runs, grade that, so they test what users
-  read, not text they never see.
-- **A run still returns the raw answer**, so your app can read its marker and call the same step itself.
-- **If it throws**, the quality gate's run fails with the reason; a sampled live run is scored on the raw answer, and a
-  warning is logged. The user's run never fails because of it.
-- Don't wrap `IAgentService` to do this: a guardrail block would then pass through your code, and the debugger stops on
-  it on every attack case.
-
-### Every answer is cleaned
-
-So it's safe to show as Markdown or HTML:
-
-- **Images become their alt text:** a browser loads an image without a click, which could leak data.
-- **HTML the model writes is shown as text** (`<script>` becomes `&lt;script>`). A `<` that can't start a tag, as in
-  "below < 90%", is left alone. Citation links are the only real HTML.
-- **Links without a full address become text,** as they'd 404 in your app. Full `https://` and `mailto:` links stay:
-  show each link's domain, so users see where it goes.
+The quality gate and live scoring then grade what users read. A run still returns the raw answer.
 
 ## Testing agents
 
-Test agents before release with the Evaluation add-on: test data, test cases and rubrics in `TestCases/`, graded the
-same way in every app. See [Quality gate](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/QualityGate.md).
+Test agents before release with the Evaluation add-on. See
+[Quality gate](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/QualityGate.md).
 
-## Responsible AI
-
-Hooks for the UK Government AI Playbook: every model call through a connection you control, a person approving changes,
-personal data removed before the model sees it, and every answer traceable. See
-[Responsible AI](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/ResponsibleAI.md).
-
-## Environments and versions
-
-- **A Foundry project per environment (simplest):** leave versions unset; each environment builds its own agents.
-- **One shared project:** dev creates versions; staging and production pin the tested one with
-  `"VersionPins": { "ofsted-agent": "3" }`. `"EnableDriftDetection": true` warns when a pin no longer matches.
-- Either way, fix the model version in production, and prune with `"KeepLatestVersions": 3`. Pinned versions and
-  `ProtectedVersions` are never deleted.
-
-### Centrally managed agents
-
-1. A provisioning job calls `await agents.ProvisionAsync(BriefingAgents.All)`.
-2. Each app lists the versions it runs, and needs no prompt files for them (`"latest"`: dev only):
-
-   ```json
-   "ExternallyManagedAgents": { "ofsted-agent": "4", "trust-agent": "2" }
-   ```
-
-3. For another Foundry project, add its `Endpoint` and, optionally, an `Authentication` block.
-4. Apps still run the tools, and check at startup that they can run every tool those versions call.
-
-## Scaling and cost
-
-- **Concurrency:** `MaxRunsPerInstance`, and optionally `GlobalConcurrency:MaxRunsAcrossInstances` (a blob container
-  holds the slots; the identity needs **Storage Blob Data Contributor**). A run needs room under both, so keep
-  `MaxRunsPerInstance` at or below `MaxRunsAcrossInstances`. It waits up to `MaxWaitToStartRun` seconds to start.
-
-  ```json
-  "GlobalConcurrency": { "MaxRunsAcrossInstances": 20, "BlobContainerUri": "https://<account>.blob.core.windows.net/aiagents-run-slots" }
-  ```
-
-- **Cost cap:** `MaxOutputTokensPerRun` caps output tokens per run, reasoning and tool rounds included.
-- **Cost:** add each model's prices per 1,000 tokens (`Currency` defaults to `GBP`). `result.Cost` is one run;
-  `results.ToTokenUsageSummary().Cost` several. `gpt-5.1` also matches `gpt-5.1-2025-11-13` and `my-connection/gpt-5.1`.
-
-  ```json
-  "Pricing": {
-    "Models": { "gpt-5.1": { "CostPer1kTokensInput": 0.001, "CostPer1kTokensCachedInput": 0.0001, "CostPer1kTokensOutput": 0.008 } }
-  }
-  ```
-
-- **Temporary agents left by a crash:** each is deleted after its run, but a crash can leave one in Foundry. Delete
-  this app's leftovers on your own schedule, e.g. a timer or a nightly job:
-
-  ```csharp
-  var deleted = await runtime.DeleteOrphanedEphemeralAgentsAsync(TimeSpan.FromMinutes(30), ct);   // IAgentRuntimeService
-  ```
-
-  It deletes only this app's temporary agents older than the age you choose, and is safe on every instance at once.
-  It needs `RunTimeout` set, and an age of at least `RunTimeout` plus 90 seconds; otherwise it's refused, as a run could still be using the agent.
-
-## Limits and telemetry
-
-- **Limits:** output tokens, evidence, tool output, tool rounds, time and concurrency are capped, and rate limits (429)
-  are retried. Defaults suit gpt-5.1. See [Limits](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Limits.md).
-- **Telemetry:** tokens, cost, duration, tool calls and remaining tokens, as OpenTelemetry metrics and traces, never
-  with prompts or answers. See [Telemetry](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Telemetry.md).
-- **Logs:** a failed run logs its exception, which can include parts of the request. Limit log access and retention.
-- **Release metrics:** the guardrail check, quality gate results and the version provisioned, the same in every app and
-  grouped by release. They show, per agent, whether it went live and if not, why. See
-  [Release metrics](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Telemetry.md#release-metrics)
-  for the metrics and the standard queries.
-
-### Your own metrics
-
-Record your app's own events with `AgentCounter`, `AgentHistogram` and `IAgentMetrics`, so they're named and tagged like
-the library's and never mix with another app's. See [Your own metrics](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Telemetry.md#your-own-metrics).
-
-## Credentials and roles
-
-| Option                             | When                                   | How                                                                                       |
-| ---------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------- |
-| **Managed identity** (recommended) | In Azure: no secret to store or rotate | `agents.UseCredential(new ManagedIdentityCredential())`                                   |
-| Your own sign-in                   | Local development                      | `agents.UseCredential(new DefaultAzureCredential())`                                      |
-| Client secret (fallback)           | No managed identity available          | `"Authentication": { "TenantId", "ClientId", "ClientSecret" }`, the secret from Key Vault |
-
-Any service can have its own credential. Every app needs **Foundry User** on the Foundry project; each add-on adds its own role.
-See [Access](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Access.md) for every package's credentials and roles.
-
-## Options
-
-All under `AiAgents`, or in code with `agents.Configure(o => ...)`. Only `Foundry:Endpoint` and `Foundry:DefaultModel` are
-required. See [Settings](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Settings.md) for every setting and its default.
-
-## Testing your app
-
-Substitute `IAgentService` in unit tests, matching evidence with `Arg.Any<AgentEvidence?>()`:
+In unit tests, substitute `IAgentService`:
 
 ```csharp
 agents.RunAsync(BriefingAgents.Ofsted, Arg.Any<string>(), Arg.Any<AgentEvidence?>(), Arg.Any<CancellationToken>())
@@ -367,3 +181,53 @@ agents.RunAsync(BriefingAgents.Ofsted, Arg.Any<string>(), Arg.Any<AgentEvidence?
 ```
 
 Tests that start the host set `"RequireTokenUsageTelemetry": false`.
+
+## Protections
+
+### Model connection
+
+Set `Foundry:DefaultModel` to a model on a connection you control, e.g. behind an API Management gateway with content
+safety. Every agent and judge must then use that connection; any other model is refused.
+
+### A person approves tool calls
+
+```csharp
+AllowedTools = ["get_case", "update_case"],
+ToolsRequiringApproval = ["update_case"],
+
+agents.AddToolApprover<ManagerApprover>();   // your IToolCallApprover: Approve() or Deny("why")
+```
+
+A denied call doesn't run, and the agent is told why. Startup fails if a tool needs approval but there's no approver.
+
+### Personal data removed before the model sees it
+
+```csharp
+agents.AddRedactor(new PatternRedactor(new Dictionary<string, string> { ["UPN"] = @"\b[A-Z]\d{11}[0-9A-Z]\b" }));
+```
+
+The prompt, evidence and tool output are redacted before they're sent. Patterns can't find names: leave name fields
+out of evidence, or implement `IAgentInputRedactor`.
+
+### Every answer traceable
+
+Each `AgentResult` has a `RunId` (also on the trace) and `CompletedAt`. Use them to label answers as AI-generated,
+keep an audit record with an `IAgentRunObserver`, and store users' feedback.
+
+## Environments and versions
+
+- **A Foundry project per environment (simplest):** each environment builds its own agent versions.
+- **One shared project:** staging and production pin the tested version, e.g. `"VersionPins": { "ofsted-agent": "3" }`.
+- **Centrally managed agents:** a provisioning job calls `agents.ProvisionAsync(...)`, and each app lists the versions
+  it runs under `ExternallyManagedAgents`.
+
+## More
+
+| Topic                                     | See                                                                                                      |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Every setting and its default             | [Settings](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Settings.md)                        |
+| Limits, concurrency and rate limits       | [Limits](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Limits.md)                            |
+| Metrics, traces, cost and queries         | [Telemetry](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Telemetry.md)                      |
+| Credentials and roles                     | [Access](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Access.md)                            |
+| What Foundry stores, and the security review | [Security review](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/SecurityReview.md)        |
+| Steps to put an agent live                | [Ship an agent](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/ShipAnAgent.md)                |

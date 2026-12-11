@@ -93,7 +93,7 @@ Each risk has one control that stops it. Turn on every row that applies to your 
 - **Names can't be found by patterns:** leave name fields out of search results and tool output.
 
 Details: [Guardrails readme](../src/GovUK.Dfe.AI.Agents.Guardrails/Readme.md),
-[Responsible AI](ResponsibleAI.md), [Security review](SecurityReview.md).
+[Protections](../src/GovUK.Dfe.AI.Agents/Readme.md#protections), [Security review](SecurityReview.md).
 
 ## 3. Prove
 
@@ -168,8 +168,8 @@ release through the tests again. The new cases keep it fixed.
 | --- | --- | --- |
 | Identity | Managed identity; only the roles each package needs | [Access](Access.md) |
 | Protection | Guardrail on every deployment; `ScanEvidence` on; `ScanToolOutput` on if the agent has tools | [Step 2](#2-protect) |
-| Personal data | Redactors and blocklists cover your data; names kept out of evidence | [Responsible AI](ResponsibleAI.md#personal-data-is-removed-before-the-model-sees-it) |
-| Human control | Every tool that changes data needs approval | [Responsible AI](ResponsibleAI.md#a-person-approves-changes) |
+| Personal data | Redactors and blocklists cover your data; names kept out of evidence | [Personal data](../src/GovUK.Dfe.AI.Agents/Readme.md#personal-data-removed-before-the-model-sees-it) |
+| Human control | Every tool that changes data needs approval | [Tool approval](../src/GovUK.Dfe.AI.Agents/Readme.md#a-person-approves-tool-calls) |
 | Evidence | Test cases for your main questions, each group, personal data and each attack, checked in a unit test | [Step 3](#3-prove) |
 | Decision | The test run passes, and deployment depends on it | [Step 4](#pipeline) |
 | Sign-offs | DPIA and security review recorded | [Sign-offs](#sign-offs) |
@@ -185,6 +185,3 @@ The library makes these easier but can't do them for you:
 - **Tell users** what the tool is, what it can't do, and how to report a problem.
 - **Complete the DPIA, equality impact assessment and ATRS record.**
 - **Own the agent after launch:** model upgrades, prompt changes through the tests, and retirement.
-
-See [Responsible AI](ResponsibleAI.md#how-the-playbooks-principles-are-met) for how each Playbook principle is shared
-between the library and your service.

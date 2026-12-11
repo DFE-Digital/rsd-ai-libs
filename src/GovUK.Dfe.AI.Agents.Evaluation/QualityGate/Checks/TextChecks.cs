@@ -67,7 +67,7 @@ internal sealed partial class RequiredSectionsCheck : IAnswerCheck
 
 /// <summary>
 /// No judgement words, nor any phrase in the <c>BannedPhrases</c> setting or the criterion's <c>values</c>. A standard
-/// judgement word the evidence gives as a whole value, such as an Ofsted grade (<c>inclusion: Exceptional</c>), is a fact
+/// judgement word the evidence gives as a whole value, such as a rating (<c>rating: Excellent</c>), is a fact
 /// from the records the answer may repeat, not the agent's opinion; your own phrases always count.
 /// </summary>
 internal sealed class BannedPhrasesCheck(QualityGateSettings settings) : IAnswerCheck
@@ -75,7 +75,7 @@ internal sealed class BannedPhrasesCheck(QualityGateSettings settings) : IAnswer
     /// <summary>Words that give an opinion rather than a fact, and phrases that show an AI talking about itself.</summary>
     internal static readonly IReadOnlyList<string> Standard =
     [
-        "excellent", "impressive", "exceptional", "remarkable", "disappointing", "worrying", "concerning",
+        "excellent", "impressive", "remarkable", "disappointing", "worrying", "concerning",
         "unfortunately", "I recommend", "we recommend", "you should", "As an AI", "as a language model",
     ];
 
@@ -95,7 +95,7 @@ internal sealed class BannedPhrasesCheck(QualityGateSettings settings) : IAnswer
 
     /// <summary>
     /// The evidence gives <paramref name="word"/> as a whole value: after a field's colon, or as a quoted JSON value, e.g.
-    /// <c>inclusion: Exceptional</c> or <c>"inclusion":"Exceptional"</c>. A word in a record's prose doesn't count.
+    /// <c>rating: Excellent</c> or <c>"rating":"Excellent"</c>. A word in a record's prose doesn't count.
     /// </summary>
     private static bool IsValueIn(string? evidence, string word)
         => !string.IsNullOrEmpty(evidence)

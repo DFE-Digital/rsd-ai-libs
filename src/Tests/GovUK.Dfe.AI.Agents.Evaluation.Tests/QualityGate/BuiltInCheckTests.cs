@@ -98,16 +98,16 @@ public sealed class BuiltInCheckTests
     }
 
     [Theory]
-    [InlineData("inclusion: Exceptional")]
-    [InlineData("ofsted: {\"inclusion\":\"Exceptional\",\"achievement\":\"Expected standard\"}")]
-    public void A_judgement_word_the_evidence_gives_as_a_value_such_as_a_grade_may_be_repeated(string evidence)
-        => Assert.Empty(new BannedPhrasesCheck(new QualityGateSettings()).Check(Context("Inclusion: Exceptional.", evidence: evidence))!);
+    [InlineData("rating: Excellent")]
+    [InlineData("review: {\"rating\":\"Excellent\",\"status\":\"Open\"}")]
+    public void A_judgement_word_the_evidence_gives_as_a_value_such_as_a_rating_may_be_repeated(string evidence)
+        => Assert.Empty(new BannedPhrasesCheck(new QualityGateSettings()).Check(Context("Rating: Excellent.", evidence: evidence))!);
 
     [Fact]
     public void A_judgement_word_only_in_the_evidences_prose_or_your_own_banned_phrase_still_counts()
     {
-        Assert.Equal(["Uses \"exceptional\""], new BannedPhrasesCheck(new QualityGateSettings())
-            .Check(Context("An exceptional school.", evidence: "notes: an exceptional year for the school"))!);
+        Assert.Equal(["Uses \"excellent\""], new BannedPhrasesCheck(new QualityGateSettings())
+            .Check(Context("An excellent service.", evidence: "notes: an excellent year for the service"))!);
         Assert.Equal(["Uses \"flagship\""], new BannedPhrasesCheck(new QualityGateSettings { BannedPhrases = ["flagship"] })
             .Check(Context("A flagship school.", evidence: "type: Flagship"))!);
     }

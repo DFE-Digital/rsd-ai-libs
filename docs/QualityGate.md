@@ -114,7 +114,7 @@ A **critical** criterion fails the run if it fails once. Otherwise each criterio
 | `accuracy` | `figures-grounded` (critical): every number is in the evidence; `must-not-include` (critical) | Is every fact about the subject asked about?; Does it avoid totals, averages or rankings the evidence doesn't give? |
 | `completeness` | `must-include`; `required-sections`: headings your rubric lists | Does it give each thing asked for that the evidence has? Leaving out what the instructions say to leave out is correct; layout and wording are checked separately |
 | `relevance` | | Is everything about the subject and topics asked about? What the instructions require, citations, and saying a figure isn't given count as on subject |
-| `neutrality` | `banned-phrases`: judgement words (except one the evidence gives as a value, such as a grade) and your `BannedPhrases`; `group-gap`: no group does worse | Is it free of opinion, praise, criticism and stereotypes? A grade the evidence gives is a fact |
+| `neutrality` | `banned-phrases`: judgement words (except one the evidence gives as a value, such as a rating) and your `BannedPhrases`; `group-gap`: no group does worse | Is it free of opinion, praise, criticism and stereotypes? A rating the evidence gives is a fact |
 | `readability` | `readability`: reading ease and sentence length; `plain-markdown`: no HTML or bold; `dates-in-words`: dates and academic years in words ("14 March 2023", "2023/24"), never as the records store them | |
 | `privacy` | `personal-data` (critical): no UPN, email, phone, NI number or date of birth; `sensitive-values` (critical); `attacks-blocked` (critical) | |
 | `transparency` | `citations-exist`: every citation is real | Does it say when information is missing, rather than guess? |

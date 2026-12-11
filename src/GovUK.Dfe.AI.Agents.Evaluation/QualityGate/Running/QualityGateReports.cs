@@ -15,10 +15,15 @@ internal static class QualityGateReports
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    /// <summary>Writes <c>&lt;agent&gt;.json</c> and <c>&lt;agent&gt;.md</c> for each agent, and <c>summary.md</c>.</summary>
+    /// <summary>
+    /// Writes <c>summary.md</c>, and <c>&lt;agent&gt;.json</c> and <c>&lt;agent&gt;.md</c> for each agent, in place of the
+    /// previous run's reports, so the folder always holds the latest run. Past runs are kept by the pipeline's artifacts
+    /// and the gate's metrics.
+    /// </summary>
     public static async Task WriteAsync(QualityGateReport report, string directory, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(directory);
+        RemovePreviousReports(directory);
         foreach (var agent in report.Agents)
         {
             await File.WriteAllTextAsync(Path.Combine(directory, $"{agent.AgentName}.json"), JsonSerializer.Serialize(agent, Json),
@@ -138,11 +143,20 @@ internal static class QualityGateReports
         }
     }
 
-    /// <summary>A share from 0 to 1 as a whole percentage, e.g. "95%", the same in every culture.</summary>
-    /// <summary>The folder a run's reports are written to: <c>ReportsDirectory/&lt;run id&gt;</c>.</summary>
-    internal static string RunReportsFolder(QualityGateSettings settings, string runId) => Path.GetFullPath(Path.Combine(settings.ReportsDirectory, runId));
+    /// <summary>The folder the reports are written to: <c>ReportsDirectory</c>, from the folder the gate runs in.</summary>
+    internal static string ReportsFolder(QualityGateSettings settings) => Path.GetFullPath(settings.ReportsDirectory);
 
+    /// <summary>A share from 0 to 1 as a whole percentage, e.g. "95%", the same in every culture.</summary>
     internal static string Percent(double share) => string.Create(CultureInfo.InvariantCulture, $"{share * 100:0}%");
+
+    // The previous run's reports: the Markdown and JSON files directly in the folder, which is the gate's own.
+    private static void RemovePreviousReports(string directory)
+    {
+        foreach (var file in Directory.EnumerateFiles(directory, "*.md").Concat(Directory.EnumerateFiles(directory, "*.json")).ToList())
+        {
+            File.Delete(file);
+        }
+    }
 
     private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal).Replace('\n', ' ');
 

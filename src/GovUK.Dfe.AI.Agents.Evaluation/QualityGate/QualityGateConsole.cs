@@ -67,6 +67,7 @@ public static class QualityGateConsole
 
     private static async Task WriteAsync(QualityGateReport report, QualityGateSettings settings, TextWriter output)
     {
+        await output.WriteLineAsync(Overall(report)).ConfigureAwait(false);
         foreach (var problem in report.Problems)
         {
             await output.WriteLineAsync(problem).ConfigureAwait(false);
@@ -84,7 +85,16 @@ public static class QualityGateConsole
         await output.WriteLineAsync(report.Passed
             ? "Release can go ahead. Copy a passing <agent>.json report into Baselines to raise the bar."
             : "Don't release. Each line above says why: fix the agent or its prompt, never the bar.").ConfigureAwait(false);
-        await output.WriteLineAsync($"Reports: {QualityGateReports.RunReportsFolder(settings, report.RunId)}").ConfigureAwait(false);
+        await output.WriteLineAsync($"Reports: {QualityGateReports.ReportsFolder(settings)}").ConfigureAwait(false);
+    }
+
+    // The gate's result first, so it's the one line to read: e.g. "Quality gate: FAIL (1 of 2 agents failed)".
+    private static string Overall(QualityGateReport report)
+    {
+        var failed = report.Agents.Count(static agent => agent.Outcome == QualityGateOutcome.Fail);
+        return report.Agents.Count == 0
+            ? $"Quality gate: {Label(report.Outcome)}"
+            : $"Quality gate: {Label(report.Outcome)} ({failed} of {report.Agents.Count} {(report.Agents.Count == 1 ? "agent" : "agents")} failed)";
     }
 
     private static string Label(QualityGateOutcome outcome) => outcome switch

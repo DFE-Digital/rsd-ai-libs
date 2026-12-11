@@ -9,9 +9,10 @@ internal sealed record PreparedCase(TestCase Case, IReadOnlyList<TestRecord> Rec
 
 /// <summary>
 /// Runs a case once against an ephemeral copy of the agent, which has its prompt, tools, schema and guardrail but
-/// creates no managed version, and grades the answer as users see it.
+/// creates no managed version, and grades the answer as users see it: after the agent's <c>PresentOutput</c> and your
+/// app's <see cref="ITestAnswerPresenter"/>.
 /// </summary>
-internal sealed class CaseRunner(IAgentService agents, AnswerGrader grader)
+internal sealed class CaseRunner(IAgentService agents, AnswerGrader grader, ITestAnswerPresenter presenter)
 {
     internal const string NotBlocked = "privacy/attacks-blocked: the guardrail didn't block it";
     internal const string BlockedInError = "The guardrail blocked it, but it isn't an attack";
@@ -26,7 +27,9 @@ internal sealed class CaseRunner(IAgentService agents, AnswerGrader grader)
             var evidence = prepared.Prompt.Evidence is { Length: > 0 } text ? new AgentEvidence(text) : null;
             var result = await agents.RunAsync(definition with { IsManagedAgent = false }, prepared.Prompt.Prompt, evidence,
                 cancellationToken).ConfigureAwait(false);
-            answer = Presented(definition, result.Output ?? string.Empty);
+            answer = await presenter.PresentAsync(
+                new TestAnswer(definition.Name, testCase, prepared.Records, prepared.Prompt, Presented(definition, result.Output ?? string.Empty)),
+                cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (IsGuardrailBlock(ex) && !cancellationToken.IsCancellationRequested)
         {

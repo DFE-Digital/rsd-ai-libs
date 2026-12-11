@@ -144,7 +144,8 @@ builder.Services.AddAgents(builder.Configuration, agents => agents
     .AddGuardrails()
     .AddQualityGate(gate => gate
         .AddCheck<TemplateHeadingsCheck>()                 // your own checks (optional)
-        .BuildPromptWith<BriefingTestPromptBuilder>()));   // a case and its records -> your real prompt (optional)
+        .BuildPromptWith<BriefingTestPromptBuilder>()      // a case and its records -> your real prompt (optional)
+        .PresentAnswerWith<BriefingTestPresenter>()));     // the answer -> what users see (optional)
 
 // In a console app for your pipeline: runs the gate, writes each agent's outcome and why, and returns the exit code.
 return await QualityGateConsole.RunAsync(host.Services, ct);
@@ -156,9 +157,12 @@ return await QualityGateConsole.RunAsync(host.Services, ct);
   gives one index's) and returns the prompt and evidence your app sends. Use your app's own code, so tests check what
   users get. `TestEvidence.Render(records)` gives records as numbered search evidence, and `record.Text("field")` a
   field as the agent reads it. Without one, the question is the prompt and every record is numbered evidence.
+- **Presenter:** implement `ITestAnswerPresenter` when your app changes the agent's answer before users see it (adds
+  tables or lists, for example). It gets the answer, case, records and prompt, and returns what users see; every check
+  and the judge grade that. Without one, the answer is graded as the agent wrote it.
 - **Your own check:** implement `IAnswerCheck`. It gets the answer, case, criterion, prompt, evidence and records, and
   returns `null` (nothing to check), an empty list (passed), or each problem. `rubrics.json` names it by its `Name`.
-- **Scoped services:** your prompt builder and checks are scoped, with a scope for each case's prompt and each run, so
+- **Scoped services:** your prompt builder, presenter and checks are scoped, with a scope for each case's prompt and each run, so
   they can use your scoped services (such as a `DbContext`) directly.
 - **One agent:** `RunAsync("briefing-agent", ct)`, or `QualityGateConsole.RunAsync(host.Services, "briefing-agent", ct)`.
 - **Test files ship with the app:** mark them `<None Include="TestCases\**" CopyToOutputDirectory="PreserveNewest" />`.
@@ -189,7 +193,9 @@ The judge is `AiAgents:Evaluation:JudgeModel` (default `Foundry:DefaultModel`), 
 | **Warning** (exit 0) | A criterion passed less often than in the baseline |
 | **Pass** (exit 0) | Otherwise |
 
-Each run writes `evaluation-reports/<run id>/`: `summary.md`, and `<agent>.md` and `.json` with each reason, each
+The console's first line is the result, e.g. `Quality gate: FAIL (1 of 1 agent failed)`, then each reason.
+
+Each run writes `evaluation-reports/`, in place of the last run's reports: `summary.md`, and `<agent>.md` and `.json` with each reason, each
 rubric's criteria and pass rates, results by group, the failing answers, and the model and fingerprints of the
 instructions and test files. Sensitive values are masked. Copy a passing `<agent>.json` into `Baselines/` to set the bar.
 

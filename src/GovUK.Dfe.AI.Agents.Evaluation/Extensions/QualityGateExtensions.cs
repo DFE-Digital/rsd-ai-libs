@@ -78,6 +78,7 @@ public static class QualityGateExtensions
             services.AddSingleton(settings);
             services.TryAddSingleton(TimeProvider.System);
             services.TryAddScoped<ITestPromptBuilder, EvidencePromptBuilder>();
+            services.TryAddScoped<ITestAnswerPresenter, AsWrittenAnswerPresenter>();
             services.AddSingleton<IRubricJudge>(sp => new RubricJudge(asAgent
                 ? new AgentJudgeChatClient(sp.GetRequiredService<IAgentRunnerService>(), judgeModel, [JudgePurpose])
                 : new FoundryJudgeChatClient(sp.GetRequiredService<ProjectOpenAIClient>(), judgeModel, sp.GetService<IModelCallTelemetry>())));
@@ -128,6 +129,16 @@ public sealed class QualityGateBuilder
     public QualityGateBuilder BuildPromptWith<TBuilder>() where TBuilder : class, ITestPromptBuilder
     {
         Services.Replace(ServiceDescriptor.Scoped<ITestPromptBuilder, TBuilder>());
+        return this;
+    }
+
+    /// <summary>
+    /// Turns each answer into what users see, after your app's own steps, so every check and the judge grade that. It's
+    /// scoped: each run gets its own, so it can use your scoped services.
+    /// </summary>
+    public QualityGateBuilder PresentAnswerWith<TPresenter>() where TPresenter : class, ITestAnswerPresenter
+    {
+        Services.Replace(ServiceDescriptor.Scoped<ITestAnswerPresenter, TPresenter>());
         return this;
     }
 }

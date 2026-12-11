@@ -369,10 +369,39 @@ public sealed class QualityGateTests : IDisposable
     {
         var report = await RunAsync();
 
-        var directory = _folder.Path(System.IO.Path.Combine("reports", report.RunId));
-        Assert.True(File.Exists(System.IO.Path.Combine(directory, "summary.md")));
+        var directory = _folder.Path("reports");
+        Assert.Contains(report.RunId, await File.ReadAllTextAsync(System.IO.Path.Combine(directory, "summary.md"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
         Assert.Contains("# briefing-agent: Pass", await File.ReadAllTextAsync(System.IO.Path.Combine(directory, $"{TestFolder.Agent}.md"), TestContext.Current.CancellationToken));
         Assert.True(File.Exists(System.IO.Path.Combine(directory, $"{TestFolder.Agent}.json")));
+    }
+
+    [Fact]
+    public async Task Each_run_replaces_the_previous_runs_reports_and_leaves_anything_else()
+    {
+        _folder.Write("../reports/old-agent.md", "# old-agent: Fail");
+        _folder.Write("../reports/run-1/summary.md", "An earlier layout");
+
+        await RunAsync();
+
+        Assert.False(File.Exists(_folder.Path("reports/old-agent.md")));
+        Assert.True(File.Exists(_folder.Path("reports/run-1/summary.md")));
+        Assert.True(File.Exists(_folder.Path($"reports/{TestFolder.Agent}.md")));
+    }
+
+    [Fact]
+    public async Task Your_presenter_gives_the_answer_every_check_and_the_judge_grade()
+    {
+        _folder.Write($"{TestFolder.Agent}/rubrics.json", """
+            [ { "id": "completeness", "criteria": [ { "id": "headings", "check": "has-trust", "critical": true } ] } ]
+            """);
+        _folder.Write($"{TestFolder.Agent}/cases.json", """
+            [ { "id": "BB-001", "title": "T", "question": "Brief me", "records": ["valley-academy", "river-trust"], "rubrics": ["completeness", "relevance"] } ]
+            """);
+
+        var report = await RunAsync(gate => gate.AddCheck<MentionsTrustCheck>().PresentAnswerWith<AddsTrustPresenter>());
+
+        Assert.DoesNotContain(Agent(report).Failures, static f => f.StartsWith("completeness/headings", StringComparison.Ordinal));
+        await _judge.Received().AskAsync(Arg.Is<JudgeQuestion>(q => q.Answer.EndsWith(AddsTrustPresenter.Added, StringComparison.Ordinal)), Arg.Any<CancellationToken>());
     }
 
     private sealed class ScopeLog
@@ -409,6 +438,14 @@ public sealed class QualityGateTests : IDisposable
             => context.Answer.Contains(context.Records.Single(static r => r.Index == "trust_index").Fields["name"]!.GetValue<string>(), StringComparison.Ordinal)
                 ? []
                 : ["Doesn't name the trust"];
+    }
+
+    private sealed class AddsTrustPresenter : ITestAnswerPresenter
+    {
+        public const string Added = "\n\nTrust: River Trust";
+
+        public ValueTask<string> PresentAsync(TestAnswer answer, CancellationToken cancellationToken)
+            => ValueTask.FromResult(answer.Answer + Added);
     }
 
     private sealed class SchoolPromptBuilder : ITestPromptBuilder

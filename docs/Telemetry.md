@@ -278,7 +278,7 @@ customMetrics
 ```
 
 Why a **release failed**. Set `runId` from the query above, or from the log line `Quality gate run <id> started`. The
-full reasons, with the failing answers, are in the run's report, `evaluation-reports/<run id>/<agent>.md`:
+full reasons, with the failing answers, are in the run's report, `evaluation-reports/<agent>.md` (the latest run, or the pipeline artifact of an earlier one):
 
 ```kusto
 let app = "<ApplicationName>";

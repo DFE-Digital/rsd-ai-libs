@@ -68,7 +68,7 @@ internal sealed class QualityGateRunner(
             report = report with { Agents = results, Outcome = results.Max(static r => r.Outcome) };
         }
 
-        var directory = QualityGateReports.RunReportsFolder(settings, runId);
+        var directory = QualityGateReports.ReportsFolder(settings);
         await QualityGateReports.WriteAsync(report, directory, cancellationToken).ConfigureAwait(false);
         logger.ReportsWritten(directory);
         return report;

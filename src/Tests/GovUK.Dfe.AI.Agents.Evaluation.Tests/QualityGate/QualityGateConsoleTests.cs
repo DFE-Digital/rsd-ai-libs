@@ -36,17 +36,20 @@ public sealed class QualityGateConsoleTests
     [InlineData(QualityGateOutcome.Pass, QualityGateConsole.Passed)]
     [InlineData(QualityGateOutcome.Warning, QualityGateConsole.Passed)]
     [InlineData(QualityGateOutcome.Fail, QualityGateConsole.Failed)]
-    public async Task Exits_with_the_gates_outcome_and_writes_each_agents_reasons_and_the_reports_folder(QualityGateOutcome outcome, int exitCode)
+    public async Task Exits_with_the_gates_outcome_and_writes_it_first_then_each_agents_reasons_and_the_reports_folder(QualityGateOutcome outcome, int exitCode)
     {
         _gate.RunAsync(Token).Returns(Report(outcome));
 
         Assert.Equal(exitCode, await RunAsync());
 
         var text = _output.ToString();
+        var label = outcome switch { QualityGateOutcome.Pass => "PASS", QualityGateOutcome.Warning => "WARNING", _ => "FAIL" };
+        var failed = outcome == QualityGateOutcome.Fail ? 1 : 0;
+        Assert.Equal($"Quality gate: {label} ({failed} of 1 agent failed)", text.ReplaceLineEndings("\n").Split('\n')[1]);
         Assert.Contains("  briefing-agent", text, StringComparison.Ordinal);
         Assert.Contains("    accuracy/figures-grounded failed", text, StringComparison.Ordinal);
         Assert.Contains("    relevance down", text, StringComparison.Ordinal);
-        Assert.Contains($"Reports: {Path.GetFullPath(Path.Combine("reports", "run-1"))}", text, StringComparison.Ordinal);
+        Assert.Contains($"Reports: {Path.GetFullPath("reports")}", text, StringComparison.Ordinal);
     }
 
     [Fact]

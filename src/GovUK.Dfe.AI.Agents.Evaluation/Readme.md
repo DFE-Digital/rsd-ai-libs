@@ -39,7 +39,7 @@ return await QualityGateConsole.RunAsync(host.Services, ct);
 | **Warning** | Lower than the baseline |
 | **Pass** | Otherwise |
 
-Each run writes a report to `evaluation-reports/<run id>/`. Copy a passing `<agent>.json` into `Baselines/` to set the bar.
+Each run writes its reports to `evaluation-reports/`, in place of the last run's. Copy a passing `<agent>.json` into `Baselines/` to set the bar.
 Check the files in a unit test, free: `Assert.Empty(TestCaseFiles.Validate("TestCases", configuration, ["my-check"]));`
 
 How to write test data, cases and rubrics, with examples and every setting:

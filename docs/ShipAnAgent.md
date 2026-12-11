@@ -108,7 +108,7 @@ In short:
 If the agent calls tools, also prove `ScanToolOutput` with a test tool that returns a planted instruction, and record
 it in the [security sign-off](SecurityReview.md#sign-off-checklist) (check 5.2).
 
-When a run fails, read the reasons in `evaluation-reports/<run id>/<agent>.md`. **Fix the agent, not the bar.**
+When a run fails, read the reasons in `evaluation-reports/<agent>.md`. **Fix the agent, not the bar.**
 
 ## 4. Release
 

@@ -9,7 +9,9 @@ internal sealed record Grade(string Rubric, string Criterion, bool Passed, strin
 }
 
 /// <summary>An answer to grade, and what it answered.</summary>
-internal sealed record GradedAnswer(TestCase Case, string Answer, TestPrompt Prompt, IReadOnlyList<TestRecord> Records, string? Instructions);
+/// <param name="Answer">The answer as users see it, which code checks grade.</param>
+/// <param name="Written">The answer as the agent wrote it, which the judge grades against the agent's instructions.</param>
+internal sealed record GradedAnswer(TestCase Case, string Answer, string Written, TestPrompt Prompt, IReadOnlyList<TestRecord> Records, string? Instructions);
 
 /// <summary>
 /// Grades an answer on every criterion of the case's rubrics: each check in code, then each judge question. A check
@@ -81,7 +83,7 @@ internal sealed class AnswerGrader(IEnumerable<IAnswerCheck> checks, IRubricJudg
     private async Task<Grade> JudgeAsync(string rubric, Criterion criterion, string question, GradedAnswer answer,
         CancellationToken cancellationToken)
     {
-        var verdict = await judge.AskAsync(new JudgeQuestion(question, answer.Instructions, answer.Prompt.Prompt, answer.Prompt.Evidence, answer.Answer),
+        var verdict = await judge.AskAsync(new JudgeQuestion(question, answer.Instructions, answer.Prompt.Prompt, answer.Prompt.Evidence, answer.Written),
             cancellationToken).ConfigureAwait(false);
         return new Grade(rubric, criterion.Id, verdict.Passed, verdict.Passed ? null : verdict.Reason);
     }

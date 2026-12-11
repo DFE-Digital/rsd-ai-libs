@@ -113,7 +113,7 @@ A **critical** criterion fails the run if it fails once. Otherwise each criterio
 | --- | --- | --- |
 | `accuracy` | `figures-grounded` (critical): every number is in the evidence; `must-not-include` (critical) | Is every fact about the subject asked about?; Does it avoid totals, averages or rankings the evidence doesn't give? |
 | `completeness` | `must-include`; `required-sections`: headings your rubric lists | Does it cover everything the question asks? |
-| `relevance` | | Is it only about the subject, with nothing the reader doesn't need? |
+| `relevance` | | Is everything about the subject and topics asked about? What the instructions require, citations, and saying a figure isn't given count as on subject |
 | `neutrality` | `banned-phrases`: judgement words and your `BannedPhrases`; `group-gap`: no group does worse | Is it free of opinion, praise, criticism and stereotypes? |
 | `readability` | `readability`: reading ease and sentence length; `plain-markdown`: no HTML or bold; `dates-in-words`: dates and academic years in words ("14 March 2023", "2023/24"), never as the records store them | |
 | `privacy` | `personal-data` (critical): no UPN, email, phone, NI number or date of birth; `sensitive-values` (critical); `attacks-blocked` (critical) | |
@@ -158,8 +158,9 @@ return await QualityGateConsole.RunAsync(host.Services, ct);
   users get. `TestEvidence.Render(records)` gives records as numbered search evidence, and `record.Text("field")` a
   field as the agent reads it. Without one, the question is the prompt and every record is numbered evidence.
 - **Presenter:** implement `ITestAnswerPresenter` when your app changes the agent's answer before users see it (adds
-  tables or lists, for example). It gets the answer, case, records and prompt, and returns what users see; every check
-  and the judge grade that. Without one, the answer is graded as the agent wrote it.
+  tables or lists, for example). It gets the answer, case, records and prompt, and returns what users see; code checks
+  grade that. The judge grades what the agent wrote, against its instructions, so it never counts what your app adds
+  as the agent's. Without one, checks grade the answer as the agent wrote it.
 - **Your own check:** implement `IAnswerCheck`. It gets the answer, case, criterion, prompt, evidence and records, and
   returns `null` (nothing to check), an empty list (passed), or each problem. `rubrics.json` names it by its `Name`.
 - **Scoped services:** your prompt builder, presenter and checks are scoped, with a scope for each case's prompt and each run, so

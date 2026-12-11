@@ -2,7 +2,7 @@ namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate;
 
 /// <summary>
 /// Turns the agent's answer into what users see, after your app's own steps (for example tables or lists it adds), so
-/// every check and the judge grade that. Set yours with <c>AddQualityGate(gate =&gt; gate.PresentAnswerWith&lt;MyPresenter&gt;())</c>.
+/// code checks grade that. The judge still grades what the agent wrote, as the agent's instructions describe it. Set yours with <c>AddQualityGate(gate =&gt; gate.PresentAnswerWith&lt;MyPresenter&gt;())</c>.
 /// Without one, the answer is graded as the agent wrote it (after its <c>PresentOutput</c>, when it has one).
 /// </summary>
 public interface ITestAnswerPresenter

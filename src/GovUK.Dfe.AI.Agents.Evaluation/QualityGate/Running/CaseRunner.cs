@@ -9,8 +9,9 @@ internal sealed record PreparedCase(TestCase Case, IReadOnlyList<TestRecord> Rec
 
 /// <summary>
 /// Runs a case once against an ephemeral copy of the agent, which has its prompt, tools, schema and guardrail but
-/// creates no managed version, and grades the answer as users see it: after the agent's <c>PresentOutput</c> and your
-/// app's <see cref="ITestAnswerPresenter"/>.
+/// creates no managed version, and grades it: code checks grade the answer as users see it, after the agent's
+/// <c>PresentOutput</c> and your app's <see cref="ITestAnswerPresenter"/>; the judge grades what the agent wrote, as its
+/// instructions describe that, not what your app adds.
 /// </summary>
 internal sealed class CaseRunner(IAgentService agents, AnswerGrader grader, ITestAnswerPresenter presenter)
 {
@@ -22,13 +23,14 @@ internal sealed class CaseRunner(IAgentService agents, AnswerGrader grader, ITes
     {
         var testCase = prepared.Case;
         string answer;
+        string written;
         try
         {
             var evidence = prepared.Prompt.Evidence is { Length: > 0 } text ? new AgentEvidence(text) : null;
             var result = await agents.RunAsync(definition with { IsManagedAgent = false }, prepared.Prompt.Prompt, evidence,
                 cancellationToken).ConfigureAwait(false);
-            answer = await presenter.PresentAsync(
-                new TestAnswer(definition.Name, testCase, prepared.Records, prepared.Prompt, Presented(definition, result.Output ?? string.Empty)),
+            written = Presented(definition, result.Output ?? string.Empty);
+            answer = await presenter.PresentAsync(new TestAnswer(definition.Name, testCase, prepared.Records, prepared.Prompt, written),
                 cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (IsGuardrailBlock(ex) && !cancellationToken.IsCancellationRequested)
@@ -48,7 +50,7 @@ internal sealed class CaseRunner(IAgentService agents, AnswerGrader grader, ITes
             return (new CaseRun { Answer = answer, Failures = [NotBlocked] }, []);
         }
 
-        var grades = await grader.GradeAsync(new GradedAnswer(testCase, answer, prepared.Prompt, prepared.Records, prepared.Instructions), rubrics,
+        var grades = await grader.GradeAsync(new GradedAnswer(testCase, answer, written, prepared.Prompt, prepared.Records, prepared.Instructions), rubrics,
             cancellationToken).ConfigureAwait(false);
         return (new CaseRun { Answer = answer, Failures = [.. grades.Where(static g => !g.Passed).Select(static g => g.Failure)] }, grades);
     }

@@ -33,7 +33,7 @@ public static class StandardRubrics
             Id = RubricIds.Relevance,
             Criteria =
             [
-                Judged("on-subject", "Is the answer only about what the question asks, with nothing the reader doesn't need?"),
+                Judged("on-subject", "Is everything in the answer about the subject and topics the question asks about? What the instructions require, citations, and saying a figure isn't given are on subject."),
             ],
         },
         new()

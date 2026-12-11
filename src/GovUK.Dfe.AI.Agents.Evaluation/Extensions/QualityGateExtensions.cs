@@ -133,7 +133,8 @@ public sealed class QualityGateBuilder
     }
 
     /// <summary>
-    /// Turns each answer into what users see, after your app's own steps, so every check and the judge grade that. It's
+    /// Turns each answer into what users see, after your app's own steps, so code checks grade that (the judge grades what
+    /// the agent wrote, against its instructions). It's
     /// scoped: each run gets its own, so it can use your scoped services.
     /// </summary>
     public QualityGateBuilder PresentAnswerWith<TPresenter>() where TPresenter : class, ITestAnswerPresenter

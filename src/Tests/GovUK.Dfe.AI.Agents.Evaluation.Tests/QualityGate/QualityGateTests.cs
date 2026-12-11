@@ -389,7 +389,7 @@ public sealed class QualityGateTests : IDisposable
     }
 
     [Fact]
-    public async Task Your_presenter_gives_the_answer_every_check_and_the_judge_grade()
+    public async Task Your_presenter_gives_the_answer_code_checks_grade_and_the_judge_grades_what_the_agent_wrote()
     {
         _folder.Write($"{TestFolder.Agent}/rubrics.json", """
             [ { "id": "completeness", "criteria": [ { "id": "headings", "check": "has-trust", "critical": true } ] } ]
@@ -401,7 +401,8 @@ public sealed class QualityGateTests : IDisposable
         var report = await RunAsync(gate => gate.AddCheck<MentionsTrustCheck>().PresentAnswerWith<AddsTrustPresenter>());
 
         Assert.DoesNotContain(Agent(report).Failures, static f => f.StartsWith("completeness/headings", StringComparison.Ordinal));
-        await _judge.Received().AskAsync(Arg.Is<JudgeQuestion>(q => q.Answer.EndsWith(AddsTrustPresenter.Added, StringComparison.Ordinal)), Arg.Any<CancellationToken>());
+        await _judge.Received().AskAsync(Arg.Any<JudgeQuestion>(), Arg.Any<CancellationToken>());
+        await _judge.DidNotReceive().AskAsync(Arg.Is<JudgeQuestion>(q => q.Answer.Contains(AddsTrustPresenter.Added, StringComparison.Ordinal)), Arg.Any<CancellationToken>());
     }
 
     private sealed class ScopeLog

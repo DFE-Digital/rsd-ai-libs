@@ -152,7 +152,7 @@ internal sealed class FoundryAgentRunnerService(IAgentFactory agentFactory, IFou
     }
 
     /// <summary>
-    /// One line, without a stack trace: a block is an expected outcome, e.g. a release-gate case with planted
+    /// One line, without a stack trace: a block is an expected outcome, e.g. a quality gate attack with planted
     /// instructions, not a fault in the app. Says what blocked it: the input shield, with its reason, or Foundry.
     /// </summary>
     private void LogBlock(string agentName, AgentGuardrailException block)

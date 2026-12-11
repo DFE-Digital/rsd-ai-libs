@@ -12,12 +12,6 @@ internal sealed class EvaluationSetup
 {
     private readonly List<JudgeChoice> _judges = [];
 
-    /// <summary>Every <c>AddReleaseGate(configure)</c> delegate, applied in the order called.</summary>
-    public List<Action<ReleaseGateSettings>> ReleaseGateChanges { get; } = [];
-
-    /// <summary>The quality gate asked for the default judge, used unless the app chose one itself.</summary>
-    public bool DefaultJudgeRequested { get; set; }
-
     /// <summary>The app's setup, created on first use.</summary>
     public static EvaluationSetup For(IServiceCollection services)
     {
@@ -40,11 +34,11 @@ internal sealed class EvaluationSetup
         }
     }
 
-    /// <summary>The judge to register: the app's own choice, else <paramref name="defaultJudge"/> if asked for, else none.</summary>
+    /// <summary>The judge to register: the app's own choice, or none.</summary>
     /// <exception cref="InvalidOperationException">The app chose two different judges, so neither is assumed.</exception>
-    public JudgeChoice? Judge(JudgeChoice defaultJudge) => _judges.Count switch
+    public JudgeChoice? Judge() => _judges.Count switch
     {
-        0 => DefaultJudgeRequested ? defaultJudge : null,
+        0 => null,
         1 => _judges[0].IsNone ? null : _judges[0],
         _ => throw new InvalidOperationException(
             $"Two judges were set up for agent evaluation: {string.Join(" and ", _judges.Select(static judge => judge.Description))}. Choose one."),

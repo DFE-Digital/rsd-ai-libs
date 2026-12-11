@@ -1,7 +1,7 @@
 namespace GovUK.Dfe.AI.Agents.Diagnostics;
 
 /// <summary>
-/// The outcomes the library's metrics record, e.g. on a release-gate test case or a guardrail check, so apps and queries
+/// The outcomes the library's metrics record, e.g. on a quality gate case run or a guardrail check, so apps and queries
 /// use the same words.
 /// </summary>
 public static class AgentOutcomes

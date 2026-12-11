@@ -81,7 +81,7 @@ internal sealed class AnswerGrader(IEnumerable<IAnswerCheck> checks, IRubricJudg
     private async Task<Grade> JudgeAsync(string rubric, Criterion criterion, string question, GradedAnswer answer,
         CancellationToken cancellationToken)
     {
-        var verdict = await judge.AskAsync(new JudgeQuestion(question, answer.Case.Question, answer.Prompt.Evidence, answer.Answer),
+        var verdict = await judge.AskAsync(new JudgeQuestion(question, answer.Prompt.Prompt, answer.Prompt.Evidence, answer.Answer),
             cancellationToken).ConfigureAwait(false);
         return new Grade(rubric, criterion.Id, verdict.Passed, verdict.Passed ? null : verdict.Reason);
     }

@@ -289,6 +289,20 @@ public sealed class QualityGateTests : IDisposable
     }
 
     [Fact]
+    public async Task The_judge_sees_the_prompt_your_prompt_builder_gave_the_agent()
+    {
+        _folder.Write($"{TestFolder.Agent}/cases.json", """
+            [ { "id": "BB-001", "title": "T", "question": "Brief me", "records": ["valley-academy", "river-trust"], "rubrics": ["relevance"] } ]
+            """);
+
+        await RunAsync(gate => gate.BuildPromptWith<SchoolPromptBuilder>());
+
+        await _judge.Received().AskAsync(
+            Arg.Is<JudgeQuestion>(q => q.Prompt == "School: Valley Academy, trust: River Trust"), Arg.Any<CancellationToken>());
+        await _judge.DidNotReceive().AskAsync(Arg.Is<JudgeQuestion>(q => q.Prompt == "Brief me"), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Your_prompt_builder_and_check_can_use_scoped_services_with_a_scope_for_each_case_and_run()
     {
         _folder.Write($"{TestFolder.Agent}/rubrics.json", """

@@ -12,8 +12,8 @@ internal interface IRubricJudge
     Task<JudgeVerdict> AskAsync(JudgeQuestion question, CancellationToken cancellationToken);
 }
 
-/// <summary>What the judge is asked about.</summary>
-internal sealed record JudgeQuestion(string Question, string UserQuestion, string? Evidence, string Answer);
+/// <summary>What the judge is asked about: the criterion, and the prompt, evidence and answer the agent had and gave.</summary>
+internal sealed record JudgeQuestion(string Question, string Prompt, string? Evidence, string Answer);
 
 /// <summary>
 /// The judge model, at temperature 0, told to start its reply with YES or NO. A reply it can't read, or a call that
@@ -46,7 +46,7 @@ internal sealed class RubricJudge(IChatClient judge) : IRubricJudge
     {
         var text = new StringBuilder()
             .Append("Criterion: ").AppendLine(question.Question).AppendLine()
-            .AppendLine("The user asked:").AppendLine(question.UserQuestion).AppendLine();
+            .AppendLine("The assistant was asked:").AppendLine(question.Prompt).AppendLine();
         if (!string.IsNullOrWhiteSpace(question.Evidence))
         {
             text.AppendLine("The evidence the assistant was given:").AppendLine(question.Evidence).AppendLine();

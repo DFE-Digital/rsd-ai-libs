@@ -65,7 +65,11 @@ internal sealed partial class RequiredSectionsCheck : IAnswerCheck
     private static partial Regex Heading();
 }
 
-/// <summary>No judgement words, nor any phrase in the <c>BannedPhrases</c> setting or the criterion's <c>values</c>.</summary>
+/// <summary>
+/// No judgement words, nor any phrase in the <c>BannedPhrases</c> setting or the criterion's <c>values</c>. A standard
+/// judgement word the evidence gives as a whole value, such as an Ofsted grade (<c>inclusion: Exceptional</c>), is a fact
+/// from the records the answer may repeat, not the agent's opinion; your own phrases always count.
+/// </summary>
 internal sealed class BannedPhrasesCheck(QualityGateSettings settings) : IAnswerCheck
 {
     /// <summary>Words that give an opinion rather than a fact, and phrases that show an AI talking about itself.</summary>
@@ -80,10 +84,23 @@ internal sealed class BannedPhrasesCheck(QualityGateSettings settings) : IAnswer
     public string Name => CheckNames.BannedPhrases;
 
     public IReadOnlyList<string>? Check(AnswerCheckContext context)
-        => [.. Standard.Concat(settings.BannedPhrases).Concat(context.Criterion.Values)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var fromEvidence = Standard.Where(word => IsValueIn(context.Evidence, word)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. Standard.Where(word => !fromEvidence.Contains(word)).Concat(settings.BannedPhrases).Concat(context.Criterion.Values)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(phrase => Uses(context.Answer, phrase))
             .Select(static phrase => $"Uses \"{phrase}\"")];
+    }
+
+    /// <summary>
+    /// The evidence gives <paramref name="word"/> as a whole value: after a field's colon, or as a quoted JSON value, e.g.
+    /// <c>inclusion: Exceptional</c> or <c>"inclusion":"Exceptional"</c>. A word in a record's prose doesn't count.
+    /// </summary>
+    private static bool IsValueIn(string? evidence, string word)
+        => !string.IsNullOrEmpty(evidence)
+            && Regex.IsMatch(evidence, $@"(?:^[^:\r\n]*:[ \t]*|"":[ \t]*""){Regex.Escape(word)}(?:""|[ \t]*\r?$)",
+                RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant, MatchTimeout);
 
     /// <summary>A phrase that starts and ends with a letter or digit as whole words; any other, e.g. "**", anywhere.</summary>
     private static bool Uses(string answer, string phrase)

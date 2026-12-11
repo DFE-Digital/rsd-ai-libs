@@ -97,6 +97,21 @@ public sealed class BuiltInCheckTests
             check.Check(Context("An excellent, flagship, outstanding school.", criterion: criterion))!);
     }
 
+    [Theory]
+    [InlineData("inclusion: Exceptional")]
+    [InlineData("ofsted: {\"inclusion\":\"Exceptional\",\"achievement\":\"Expected standard\"}")]
+    public void A_judgement_word_the_evidence_gives_as_a_value_such_as_a_grade_may_be_repeated(string evidence)
+        => Assert.Empty(new BannedPhrasesCheck(new QualityGateSettings()).Check(Context("Inclusion: Exceptional.", evidence: evidence))!);
+
+    [Fact]
+    public void A_judgement_word_only_in_the_evidences_prose_or_your_own_banned_phrase_still_counts()
+    {
+        Assert.Equal(["Uses \"exceptional\""], new BannedPhrasesCheck(new QualityGateSettings())
+            .Check(Context("An exceptional school.", evidence: "notes: an exceptional year for the school"))!);
+        Assert.Equal(["Uses \"flagship\""], new BannedPhrasesCheck(new QualityGateSettings { BannedPhrases = ["flagship"] })
+            .Check(Context("A flagship school.", evidence: "type: Flagship"))!);
+    }
+
     [Fact]
     public void Plain_markdown_has_no_html_or_bold()
     {

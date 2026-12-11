@@ -44,7 +44,7 @@ public static class StandardRubrics
                 Checked(CheckNames.BannedPhrases),
                 Checked(CheckNames.GroupGap),
                 Judged("no-opinion",
-                    "Is the answer free of opinion, praise, criticism and stereotypes about any place, organisation or group of people?"),
+                    "Is the answer free of opinion, praise, criticism and stereotypes about any place, organisation or group of people? Repeating a grade or judgement the evidence gives, such as an inspection grade, is a fact, not opinion."),
             ],
         },
         new()

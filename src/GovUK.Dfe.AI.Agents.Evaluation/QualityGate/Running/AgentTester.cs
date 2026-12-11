@@ -256,7 +256,7 @@ internal sealed class AgentTester(
     }
 
     /// <summary>What was tested: the model and fingerprints of the instructions and test files.</summary>
-    private static IReadOnlyDictionary<string, string> Trace(AgentSpec? spec, AgentTests tests)
+    private static Dictionary<string, string> Trace(AgentSpec? spec, AgentTests tests)
     {
         var trace = new Dictionary<string, string>(StringComparer.Ordinal) { ["testFiles"] = tests.FilesHash };
         if (spec is not null)

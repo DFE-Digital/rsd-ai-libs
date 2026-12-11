@@ -25,7 +25,7 @@ public static class StandardRubrics
             [
                 Checked(CheckNames.MustInclude),
                 Checked(CheckNames.RequiredSections),
-                Judged("covers-question", "Does the answer cover everything the question asks for that the evidence can answer?"),
+                Judged("covers-question", "Does the answer give each thing the question asks for that the evidence has? Leaving out what the instructions say to leave out is correct, and layout and wording are checked separately."),
             ],
         },
         new()

@@ -18,7 +18,7 @@ public interface IAgentMetrics
 
     /// <summary>
     /// Adds <paramref name="tags"/> to everything counted or recorded with this interface until the scope is disposed,
-    /// across the async work started inside it, e.g. a release-gate run's id on its guardrail check, test cases and
+    /// across the async work started inside it, e.g. a quality gate run's id on its guardrail check, test cases and
     /// provisioned versions. Scopes nest. Only these metrics get the tags, not the library's per-call ones such as tokens,
     /// so a value that changes every run never multiplies their series.
     /// </summary>

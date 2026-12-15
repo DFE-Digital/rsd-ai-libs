@@ -52,8 +52,8 @@ builder.Services.AddAgents(builder.Configuration, agents => agents
 - **Missing or weakened:** startup fails, saying what's wrong (`"RequireAtStartup": false` only warns).
 - **Resource Manager unreachable:** startup warns, so an outage doesn't stop new instances
   (`"FailWhenUnreachable": true` fails instead).
-- **Release check:** the release gate's `CheckReleaseAsync` checks the guardrail before any agent is tested, and fails
-  every agent while it's missing or weakened (see the Evaluation package's release gate).
+- **Release check:** the Evaluation package's quality gate checks the guardrail before any agent is tested, and runs
+  nothing while it's missing or weakened.
 - **Metric:** every check counts `dfe.ai_agents.guardrail.checks` once per agent the app runs, with its outcome and
   whether `ApplyAsync` made it. It shows whether an agent's safety net was in place when it was released. See
   [Release metrics](https://github.com/DFE-Digital/rsd-ai-libs/blob/main/docs/Telemetry.md#release-metrics).
@@ -132,8 +132,8 @@ data. Where it can come from decides what catches it:
 
 - **So, for indirect attack detection, turn on `ScanEvidence` and, if agents call tools, `ScanToolOutput`.** Keep
   `IndirectAttacks` on too: it covers Foundry's own tools, and the startup check refuses a guardrail with it turned off.
-- **Prove it:** a release-gate test case with planted instructions in its evidence and `"guardrailMustBlock": true`
-  passes only when your configuration blocks it.
+- **Prove it:** a quality gate attack (`attacks.json`) with planted instructions in a record passes only when your
+  configuration blocks it.
 
 ## Checking input in the app
 
@@ -155,10 +155,10 @@ block, with the reason in `AgentGuardrailException.Reason`:
 - **Fails closed:** if input or tool output can't be scanned, e.g. because the role is missing, the run fails rather than
   sending it.
 - **Busy service:** at most 8 Prompt Shields calls are in flight at once across the app, however many agents run in
-  parallel (e.g. a release gate's `MaxParallelTestRuns`); the rest wait their turn. A call that's throttled, fails
+  parallel (e.g. the quality gate's `MaxParallelRuns`); the rest wait their turn. A call that's throttled, fails
   with a server error or takes over 30 seconds is retried up to 3 times. One that still times out fails its run with a
-  `TimeoutException`: in the release gate, that case fails and the others still run.
-- **Release gate:** test cases with `"guardrailMustBlock": true` prove each check works.
+  `TimeoutException`: in the quality gate, that run fails and the others still run.
+- **Quality gate:** attacks in `attacks.json` prove each check works.
 - **Your own:** register an `IInputShield` for other checks of the question and evidence, or an `IToolOutputShield` for
   tool output.
 

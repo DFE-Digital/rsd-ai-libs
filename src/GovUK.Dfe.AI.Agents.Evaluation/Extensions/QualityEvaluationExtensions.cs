@@ -3,7 +3,7 @@ using GovUK.Dfe.AI.Agents.Builders;
 using GovUK.Dfe.AI.Agents.Diagnostics.Interfaces;
 using GovUK.Dfe.AI.Agents.Evaluation.Options;
 using GovUK.Dfe.AI.Agents.Evaluation.Clients;
-using GovUK.Dfe.AI.Agents.Evaluation.QualityGates;
+using GovUK.Dfe.AI.Agents.Evaluation.Judges;
 using GovUK.Dfe.AI.Agents.Extensibility;
 using GovUK.Dfe.AI.Agents.Extensibility.Interfaces;
 using GovUK.Dfe.AI.Agents.Quality.Interfaces;
@@ -27,35 +27,20 @@ public static class QualityEvaluationExtensions
     /// <summary>Stands for groundedness and relevance, so choosing them twice isn't two judges.</summary>
     private static readonly object BuiltInJudge = new();
 
-    /// <summary>Groundedness and relevance: the judge the quality gate adds unless the app chooses another.</summary>
+    /// <summary>Groundedness and relevance: the judge used unless the app chooses another.</summary>
     private static readonly JudgeChoice DefaultJudge = Judged(evaluator: null);
 
     /// <summary>
-    /// Scores answers with the <c>AiAgents:Evaluation:JudgeModel</c> (default: <c>Foundry:DefaultModel</c>): every
-    /// <c>IAgentTestRunner</c> case, and a <c>SampleRate</c> share of live runs in the background.
+    /// Scores answers with the <c>AiAgents:Evaluation:JudgeModel</c> (default: <c>Foundry:DefaultModel</c>): a
+    /// <c>SampleRate</c> share of live runs, in the background.
     /// </summary>
     /// <param name="evaluator">Default: groundedness and relevance, each scored 1–5.</param>
-    /// <remarks>Call it before or after <c>AddResponsibleAiQualityGate()</c>: your choice of judge is kept either way.</remarks>
     public static AgentsBuilder AddQualityEvaluation(this AgentsBuilder agents, IEvaluator? evaluator = null)
     {
         ArgumentNullException.ThrowIfNull(agents);
 
         EvaluationSetup.For(agents.Services).Choose(evaluator is null ? DefaultJudge : Judged(evaluator));
         return agents.AddPackage(new EvaluationPackage());
-    }
-
-    /// <summary>Groundedness and relevance unless the app chooses its own judge, in any call, in any order.</summary>
-    internal static AgentsBuilder AddDefaultQualityEvaluation(this AgentsBuilder agents)
-    {
-        EvaluationSetup.For(agents.Services).DefaultJudgeRequested = true;
-        return agents.AddPackage(new EvaluationPackage());
-    }
-
-    /// <summary>No judge, as the app chose; any other judge choice then contradicts it.</summary>
-    internal static AgentsBuilder AddNoQualityEvaluation(this AgentsBuilder agents)
-    {
-        EvaluationSetup.For(agents.Services).Choose(JudgeChoice.None);
-        return agents;
     }
 
     /// <summary>A judge model scoring with <paramref name="evaluator"/>, or with groundedness and relevance when it's null.</summary>
@@ -98,8 +83,8 @@ public static class QualityEvaluationExtensions
     }
 
     /// <summary>
-    /// Scores answers with your own <paramref name="evaluator"/>: every <c>IAgentTestRunner</c> case, and the
-    /// <c>AiAgents:Evaluation:SampleRate</c> share of live runs (default 5%) in the background.
+    /// Scores answers with your own <paramref name="evaluator"/>: the <c>AiAgents:Evaluation:SampleRate</c> share of
+    /// live runs (default 5%), in the background.
     /// </summary>
     public static AgentsBuilder AddCustomQualityEvaluation(this AgentsBuilder agents, Func<IServiceProvider, IAgentRunEvaluator> evaluator)
     {
@@ -121,7 +106,7 @@ public static class QualityEvaluationExtensions
 
         public void Register(AgentsPackageContext context)
         {
-            if (EvaluationSetup.For(context.Services).Judge(DefaultJudge) is not { EvaluatorFor: { } evaluatorFor } judge)
+            if (EvaluationSetup.For(context.Services).Judge() is not { EvaluatorFor: { } evaluatorFor } judge)
             {
                 return;
             }

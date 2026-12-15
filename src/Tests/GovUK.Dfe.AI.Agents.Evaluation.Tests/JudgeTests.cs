@@ -5,7 +5,7 @@ using Azure.Core;
 using GovUK.Dfe.AI.Agents.Builders;
 using GovUK.Dfe.AI.Agents.Diagnostics.Interfaces;
 using GovUK.Dfe.AI.Agents.Evaluation.Clients;
-using GovUK.Dfe.AI.Agents.Evaluation.QualityGates;
+using GovUK.Dfe.AI.Agents.Evaluation.Judges;
 using GovUK.Dfe.AI.Agents.Quality.Interfaces;
 using GovUK.Dfe.AI.Agents.Services.Interfaces;
 using GovUK.Dfe.AI.Agents.Tests.Integration.Fakes;
@@ -22,7 +22,7 @@ using Xunit;
 
 namespace GovUK.Dfe.AI.Agents.Evaluation.Tests;
 
-/// <summary>The Foundry judge, and how its scores (or why there are none) reach the release gate and live sampling.</summary>
+/// <summary>The Foundry judge, and how its scores (or why there are none) reach live sampling.</summary>
 public sealed class JudgeTests
 {
     private static readonly CompletedAgentRun Sample = new()

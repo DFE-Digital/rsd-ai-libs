@@ -464,7 +464,7 @@ public sealed class GuardrailTests
     }
 
     [Fact]
-    public async Task TheReleaseGatesCheck_ReportsWhatTheGuardrailCheckFinds()
+    public async Task TheQualityGatesCheck_ReportsWhatTheGuardrailCheckFinds()
     {
         var check = new FoundryGuardrailCheck(Guardrails(), Settings());
 

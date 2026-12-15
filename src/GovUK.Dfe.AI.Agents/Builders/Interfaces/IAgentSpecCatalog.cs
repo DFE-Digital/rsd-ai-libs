@@ -5,7 +5,7 @@ namespace GovUK.Dfe.AI.Agents.Builders.Interfaces;
 /// <summary>
 /// The spec this app gives an agent, exactly as a run builds it: its full instructions, and every tool, its own, its
 /// bindings' and built-in ones such as web search. For checks that need to know what an agent is and can do, e.g. a
-/// release gate.
+/// quality gate.
 /// </summary>
 public interface IAgentSpecCatalog
 {

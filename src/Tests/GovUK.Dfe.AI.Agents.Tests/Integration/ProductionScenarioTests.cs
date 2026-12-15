@@ -376,20 +376,6 @@ public sealed class ProductionScenarioTests : IDisposable
         Assert.Contains("[Evidence 5] doesn't exist", _responses.Calls[1].SerializedInput, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task ReleaseGate_TestsTheCandidate_WithoutPublishingAVersion()
-    {
-        _responses.Reply("ofsted-agent", FoundryResponses.Completed("r1", "Rated Good."));
-        var app = StartInstance(Settings());
-
-        var report = await app.GetRequiredService<IAgentTestRunner>().RunAsync(Ofsted,
-            [new AgentTestCase("good-school", "Summarise.") { MustMention = ["Good"] }], cancellationToken: cancellationToken);
-
-        Assert.True(report.Passed);
-        Assert.Empty(_foundry.Versions("ofsted-agent"));   // no managed version for "latest" to pick up
-        Assert.Empty(_foundry.AgentNames);                  // the ephemeral copy was deleted
-    }
-
     // ===================== Several apps in one Foundry project =====================
 
     [Fact]

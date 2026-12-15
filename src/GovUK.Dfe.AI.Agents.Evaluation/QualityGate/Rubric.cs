@@ -1,0 +1,39 @@
+namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate;
+
+/// <summary>What a good answer is: a list of criteria, each passing or failing.</summary>
+public sealed record Rubric
+{
+    /// <summary>The pass rate a rubric has when none is given.</summary>
+    public const double DefaultMinimumPassRate = 0.9;
+
+    /// <summary>E.g. "accuracy". A built-in rubric's id adds criteria to it.</summary>
+    public required string Id { get; init; }
+
+    /// <summary>
+    /// The share of graded runs, from 0 to 1, in which each non-critical criterion must pass. A critical criterion must
+    /// pass in every run.
+    /// </summary>
+    public double MinimumPassRate { get; init; } = DefaultMinimumPassRate;
+
+    /// <summary>Its criteria.</summary>
+    public IReadOnlyList<Criterion> Criteria { get; init; } = [];
+}
+
+/// <summary>One pass or fail test of an answer: a check in code, or a yes or no question for the judge.</summary>
+public sealed record Criterion
+{
+    /// <summary>Unique within its rubric, e.g. "figures-in-evidence".</summary>
+    public required string Id { get; init; }
+
+    /// <summary>The name of the check in code, built in or your own (<see cref="IAnswerCheck.Name"/>).</summary>
+    public string? Check { get; init; }
+
+    /// <summary>A question about the answer for the judge model, where yes means it passes.</summary>
+    public string? Judge { get; init; }
+
+    /// <summary>True: one failure in any run fails the gate.</summary>
+    public bool Critical { get; init; }
+
+    /// <summary>Values for the check, e.g. the headings <c>required-sections</c> looks for.</summary>
+    public IReadOnlyList<string> Values { get; init; } = [];
+}

@@ -292,15 +292,6 @@ public sealed class AddAgentsTests
     }
 
     [Fact]
-    public void TheReleaseGate_IsAvailable_WithoutAnyEvaluator()
-    {
-        using var provider = Build(ValidSettings());
-
-        Assert.NotNull(provider.GetRequiredService<IAgentTestRunner>());
-        Assert.Null(provider.GetService<IAgentRunEvaluator>());
-    }
-
-    [Fact]
     public void RejectsTwoDefinitionsWithTheSameName()
         => Assert.Throws<ArgumentException>(() => Build(ValidSettings(), agents => agents.AddAgents(
             new AgentDefinition("ofsted-agent", "Ofsted"), new AgentDefinition("ofsted-agent", "Other"))));

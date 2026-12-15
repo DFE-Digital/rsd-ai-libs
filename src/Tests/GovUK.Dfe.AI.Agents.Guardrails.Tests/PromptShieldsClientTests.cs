@@ -162,7 +162,7 @@ public sealed class PromptShieldsClientTests
         var contentSafety = new TimingOutContentSafety(timeouts: int.MaxValue);
         using var shield = Shield(contentSafety);
 
-        // A cancellation would read as the caller stopping, e.g. ending a whole release gate run, not one failed scan.
+        // A cancellation would read as the caller stopping, e.g. ending a whole quality gate run, not one failed scan.
         var error = await Assert.ThrowsAsync<TimeoutException>(() => shield.EvidenceHasAttackAsync("How many pupils?", "Pupils on roll: 420.", _cancellationToken));
         Assert.Contains("didn't answer", error.Message, StringComparison.Ordinal);
         Assert.Equal(3, contentSafety.Calls);

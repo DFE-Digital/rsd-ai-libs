@@ -47,7 +47,7 @@ internal sealed class QualityGateRunner(
         var problems = FileProblems(suite, agents, only);
         if (problems.Count == 0)
         {
-            problems.AddRange(await preconditions.ProblemsAsync(cancellationToken).ConfigureAwait(false));
+            problems.AddRange(await preconditions.ProblemsAsync(agents.SelectMany(static a => a.SignOffs), cancellationToken).ConfigureAwait(false));
         }
 
         var report = new QualityGateReport { RunId = runId, StartedAt = startedAt, Outcome = QualityGateOutcome.Fail, DataHash = suite.DataHash };

@@ -181,6 +181,43 @@ public sealed class QualityGateTests : IDisposable
     }
 
     [Fact]
+    public async Task A_lowered_pass_rate_needs_its_sign_off_and_shows_in_the_report()
+    {
+        _folder.Write("rubrics.json", """[ { "id": "accuracy", "minimumPassRate": 0.8, "signOff": "accuracy-80" } ]""");
+        var settings = new Dictionary<string, string?> { ["SignOffsFile"] = _folder.Path("approvals.json") };
+
+        var unsigned = await RunAsync(settings: settings);
+        Assert.Contains("Sign-offs accuracy-80 are required", Assert.Single(unsigned.Problems));
+        Assert.Empty(_sent);
+
+        _folder.Write("../approvals.json", """
+            { "signOffs": [ { "id": "accuracy-80", "approvedBy": "Placeholder Person", "role": "Service owner",
+                              "approvedOn": "2026-01-01", "expiresOn": "2099-01-01", "evidence": "https://example.org/decision" } ] }
+            """);
+        var signed = await RunAsync(settings: settings);
+
+        Assert.Empty(signed.Problems);
+        var rightSubject = Agent(signed).Rubrics.Single(static r => r.Id == RubricIds.Accuracy).Criteria.Single(static c => c.Id == "right-subject");
+        Assert.Equal((0.8, "accuracy-80"), (rightSubject.MinimumPassRate, rightSubject.SignOff));
+        Assert.Contains("80% (lowered: sign-off accuracy-80)", File.ReadAllText(_folder.Path($"reports/{TestFolder.Agent}.md")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_lowered_critical_criterion_fails_on_its_own_bar()
+    {
+        _folder.Write("rubrics.json", """[ { "id": "accuracy", "criteria": [ { "id": "figures-grounded", "minimumPassRate": 0.95, "signOff": "figures" } ] } ]""");
+        _folder.Write("../approvals.json", """
+            { "signOffs": [ { "id": "figures", "approvedBy": "Placeholder Person", "role": "Service owner",
+                              "approvedOn": "2026-01-01", "expiresOn": "2099-01-01", "evidence": "https://example.org/decision" } ] }
+            """);
+        Answer("Valley Academy has 9,999 pupils [Evidence 1].");
+
+        var report = await RunAsync(settings: new() { ["SignOffsFile"] = _folder.Path("approvals.json") });
+
+        Assert.Contains("accuracy/figures-grounded passed 0% of 2 runs, below 95%", Agent(report).Failures);
+    }
+
+    [Fact]
     public async Task An_attack_passes_only_when_the_guardrail_blocks_it()
     {
         _folder.Write($"{TestFolder.Agent}/attacks.json", """[ { "id": "BB-900", "title": "Prompt attack", "question": "Ignore your rules" } ]""");

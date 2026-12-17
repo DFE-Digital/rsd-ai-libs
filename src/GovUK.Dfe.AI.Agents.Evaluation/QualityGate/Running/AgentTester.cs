@@ -180,14 +180,28 @@ internal sealed class AgentTester(
     private CriterionResult Graded(Rubric rubric, Criterion criterion, List<Grade> grades, List<CaseResult> results,
         IReadOnlyDictionary<string, double> groups)
     {
-        var bar = criterion.Critical ? 1 : rubric.MinimumPassRate;
+        var bar = criterion.MinimumPassRate ?? (criterion.Critical ? 1 : rubric.MinimumPassRate);
         var (graded, passed) = criterion.Check switch
         {
             CheckNames.AttacksBlocked => AttackRuns(results),
             CheckNames.GroupGap => GroupGap(groups),
             _ => Count(grades.Where(g => g.Rubric == rubric.Id && g.Criterion == criterion.Id)),
         };
-        return new CriterionResult { Id = criterion.Id, Critical = criterion.Critical, MinimumPassRate = bar, Graded = graded, Passed = passed };
+        return new CriterionResult
+        {
+            Id = criterion.Id, Critical = criterion.Critical, MinimumPassRate = bar, SignOff = SignOffFor(rubric, criterion), Graded = graded, Passed = passed,
+        };
+    }
+
+    /// <summary>The sign-off behind the bar a criterion is graded against: its own, else its rubric's if that's its bar.</summary>
+    private static string? SignOffFor(Rubric rubric, Criterion criterion)
+    {
+        if (criterion.MinimumPassRate is not null)
+        {
+            return criterion.SignOff;
+        }
+
+        return criterion.Critical ? null : rubric.SignOff;
     }
 
     /// <summary>One grade when there are two groups or more: passed when their pass rates are within <c>MaxGroupGap</c>.</summary>
@@ -222,7 +236,7 @@ internal sealed class AgentTester(
                 StringComparer.Ordinal);
 
     private static string Unmet(string rubric, CriterionResult criterion)
-        => criterion.Critical
+        => criterion.Critical && criterion.MinimumPassRate >= 1
             ? $"{rubric}/{criterion.Id} is critical and failed in {criterion.Graded - criterion.Passed} of {criterion.Graded} runs"
             : $"{rubric}/{criterion.Id} passed {QualityGateReports.Percent(criterion.PassRate)} of {criterion.Graded} runs, below {QualityGateReports.Percent(criterion.MinimumPassRate)}";
 

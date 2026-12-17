@@ -82,7 +82,7 @@ internal static class QualityGateReports
             foreach (var c in rubric.Criteria)
             {
                 text.Append(CultureInfo.InvariantCulture,
-                    $"| {rubric.Id} | {c.Id}{(c.Critical ? " (critical)" : string.Empty)} | {c.Passed} of {c.Graded} ({Percent(c.PassRate)}) | {Percent(c.MinimumPassRate)} | {(c.Met ? "Yes" : "**No**")} |\n");
+                    $"| {rubric.Id} | {c.Id}{(c.Critical ? " (critical)" : string.Empty)} | {c.Passed} of {c.Graded} ({Percent(c.PassRate)}) | {Percent(c.MinimumPassRate)}{(c.SignOff is null ? string.Empty : $" (lowered: sign-off {Cell(c.SignOff)})")} | {(c.Met ? "Yes" : "**No**")} |\n");
             }
         }
 

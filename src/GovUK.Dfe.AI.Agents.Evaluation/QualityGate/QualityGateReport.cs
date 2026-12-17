@@ -73,11 +73,11 @@ public sealed record CriterionResult
 
     public bool Critical { get; init; }
 
-    /// <summary>Its bar: 1 for a critical criterion, unless a sign-off lowered it.</summary>
+    /// <summary>Its bar: 1 for a critical criterion, unless the app lowered it.</summary>
     public double MinimumPassRate { get; init; }
 
-    /// <summary>The sign-off that approved a bar below the default, or null when it wasn't lowered.</summary>
-    public string? SignOff { get; init; }
+    /// <summary>True when the app set its bar below the default (90%, or 100% for a critical criterion).</summary>
+    public bool Lowered { get; init; }
 
     /// <summary>Runs it graded. A check with nothing to check in an answer is skipped, not graded.</summary>
     public int Graded { get; init; }

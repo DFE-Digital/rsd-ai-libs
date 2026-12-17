@@ -189,19 +189,9 @@ internal sealed class AgentTester(
         };
         return new CriterionResult
         {
-            Id = criterion.Id, Critical = criterion.Critical, MinimumPassRate = bar, SignOff = SignOffFor(rubric, criterion), Graded = graded, Passed = passed,
+            Id = criterion.Id, Critical = criterion.Critical, MinimumPassRate = bar, Lowered = PassMarks.IsLowered(bar, criterion.Critical),
+            Graded = graded, Passed = passed,
         };
-    }
-
-    /// <summary>The sign-off behind the bar a criterion is graded against: its own, else its rubric's if that's its bar.</summary>
-    private static string? SignOffFor(Rubric rubric, Criterion criterion)
-    {
-        if (criterion.MinimumPassRate is not null)
-        {
-            return criterion.SignOff;
-        }
-
-        return criterion.Critical ? null : rubric.SignOff;
     }
 
     /// <summary>One grade when there are two groups or more: passed when their pass rates are within <c>MaxGroupGap</c>.</summary>

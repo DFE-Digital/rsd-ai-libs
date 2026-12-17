@@ -6,10 +6,10 @@ public sealed record Rubric
     /// <summary>The pass rate a rubric has when none is given.</summary>
     public const double DefaultMinimumPassRate = 0.9;
 
-    /// <summary>The lowest pass rate a rubric, or a criterion that isn't critical, can be given, and only with a sign-off.</summary>
+    /// <summary>The lowest pass rate a rubric, or a criterion that isn't critical, can be given.</summary>
     public const double LowestPassRate = 0.8;
 
-    /// <summary>The lowest pass rate a critical criterion can be given, and only with a sign-off.</summary>
+    /// <summary>The lowest pass rate a critical criterion can be given.</summary>
     public const double LowestCriticalPassRate = 0.95;
 
     /// <summary>E.g. "accuracy". A built-in rubric's id adds criteria to it.</summary>
@@ -20,9 +20,6 @@ public sealed record Rubric
     /// pass in every run.
     /// </summary>
     public double MinimumPassRate { get; init; } = DefaultMinimumPassRate;
-
-    /// <summary>The sign-off, in <c>Governance/approvals.json</c>, that approves a pass rate below the default.</summary>
-    public string? SignOff { get; init; }
 
     /// <summary>Its criteria.</summary>
     public IReadOnlyList<Criterion> Criteria { get; init; } = [];
@@ -47,9 +44,6 @@ public sealed record Criterion
     /// Its own pass rate, from 0 to 1, in place of its rubric's (or of 1 for a critical criterion); null to use that.
     /// </summary>
     public double? MinimumPassRate { get; init; }
-
-    /// <summary>The sign-off, in <c>Governance/approvals.json</c>, that approves its own pass rate below the default.</summary>
-    public string? SignOff { get; init; }
 
     /// <summary>Values for the check, e.g. the headings <c>required-sections</c> looks for.</summary>
     public IReadOnlyList<string> Values { get; init; } = [];

@@ -105,8 +105,8 @@ A rubric is a list of criteria. Each passes or fails, checked one of two ways:
   instructions require, such as citations or saying what the records don't give.
 
 A **critical** criterion fails the run if it fails once. Otherwise each criterion must pass in at least the rubric's
-`minimumPassRate` of runs (90% unless you change it). You can raise any pass rate, and lower one with a sign-off: see
-[Your own pass rates](#your-own-pass-rates).
+`minimumPassRate` of runs (90% unless you change it). These are the library's defaults: your app can raise any pass
+rate, or lower one down to a floor: see [Your own pass rates](#your-own-pass-rates).
 
 ### Built in
 
@@ -144,22 +144,20 @@ criterion's own pass rate replaces its rubric's, or the 100% of a critical crite
 
 ```json
 [
-  { "id": "readability", "minimumPassRate": 0.8, "signOff": "readability-80" },
-  { "id": "accuracy", "criteria": [ { "id": "figures-grounded", "minimumPassRate": 0.95, "signOff": "figures-95" } ] },
+  { "id": "readability", "minimumPassRate": 0.8 },
+  { "id": "accuracy", "criteria": [ { "id": "figures-grounded", "minimumPassRate": 0.95 } ] },
   { "id": "completeness", "minimumPassRate": 0.95 }
 ]
 ```
 
-| Criterion | Default | Lowest | To lower it |
-| --- | --- | --- | --- |
-| `personal-data`, `sensitive-values`, `attacks-blocked` | 100% | 100% | It can't be lowered |
-| Any other critical criterion | 100% | 95% | A `signOff` |
-| Any other criterion, or a rubric | 90% | 80% | A `signOff` |
+| Criterion | Default | Lowest |
+| --- | --- | --- |
+| `personal-data`, `sensitive-values`, `attacks-blocked` | 100% | 100%: it can't be lowered |
+| Any other critical criterion | 100% | 95% |
+| Any other criterion, or a rubric | 90% | 80% |
 
-- **Raising** a pass rate needs nothing.
-- **Lowering** one needs a `signOff`: the `id` of a sign-off in `Governance/approvals.json` (see [Sign-offs](#sign-offs)).
-  The run stops before any model call if it's missing, incomplete or expired.
-- The report shows every lowered bar beside the sign-off that approved it, e.g. `80% (lowered: sign-off readability-80)`.
+- A pass rate below its floor stops the run before any model call.
+- The report marks every bar set below the default, e.g. `80% (lowered)`, so whoever reads it sees what the app chose.
 
 A pass rate under 100% needs enough answers to mean anything: one failure in 10 is 90%, so a 95% bar needs at least
 20 graded answers. Add cases or `Repeats` until it has them.
@@ -237,7 +235,7 @@ Reviews code can't do, such as the DPIA, go in `Governance/approvals.json`, prot
                   "approvedOn": "2026-09-14", "expiresOn": "2027-09-14", "evidence": "https://..." } ] }
 ```
 
-List the ones you need in `RequiredSignOffs`. A sign-off a lowered pass rate names is required too, without listing it.
+List the ones you need in `RequiredSignOffs`.
 Never record a sign-off the person hasn't given.
 
 ## In a pipeline

@@ -4,8 +4,7 @@ using GovUK.Dfe.AI.Agents.Extensibility.Interfaces;
 namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate.Running;
 
 /// <summary>
-/// What must be true before any case runs: every required sign-off, and every one approving a lowered pass rate, is
-/// given, and the guardrail is in place.
+/// What must be true before any case runs: every required sign-off is given, and the guardrail is in place.
 /// </summary>
 internal sealed class Preconditions(QualityGateSettings settings, IEnumerable<IGuardrailCheck> guardrails, TimeProvider time)
 {
@@ -14,10 +13,9 @@ internal sealed class Preconditions(QualityGateSettings settings, IEnumerable<IG
     /// <summary>Now, from the app's clock, so tests can set it.</summary>
     public DateTimeOffset Now => time.GetUtcNow();
 
-    public async Task<IReadOnlyList<string>> ProblemsAsync(IEnumerable<string> passRateSignOffs, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<string>> ProblemsAsync(CancellationToken cancellationToken)
     {
-        var required = settings.RequiredSignOffs.Concat(passRateSignOffs).Distinct(StringComparer.Ordinal).ToList();
-        var signOffs = SignOffs.Problems(QualityGateSettings.InAppFolder(settings.SignOffsFile), required,
+        var signOffs = SignOffs.Problems(QualityGateSettings.InAppFolder(settings.SignOffsFile), settings.RequiredSignOffs,
             DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime));
         return signOffs.Count > 0 ? signOffs : await GuardrailProblemsAsync(cancellationToken).ConfigureAwait(false);
     }

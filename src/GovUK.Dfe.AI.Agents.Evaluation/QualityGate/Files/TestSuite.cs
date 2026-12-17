@@ -113,9 +113,4 @@ internal sealed record AgentTests(string AgentName, IReadOnlyList<TestCase> Case
 {
     /// <summary>A fingerprint of the agent's files and the app's rubrics, for the report.</summary>
     public string FilesHash { get; init; } = string.Empty;
-
-    /// <summary>The sign-offs its rubrics name for the pass rates they lower, which every run needs.</summary>
-    public IEnumerable<string> SignOffs => Rubrics.Values
-        .SelectMany(static rubric => rubric.Criteria.Select(static c => c.SignOff).Prepend(rubric.SignOff))
-        .OfType<string>();
 }

@@ -4,7 +4,7 @@ namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate;
 
 /// <summary>
 /// Rubrics by id, built up in layers: the built-in ones, then the app's <c>rubrics.json</c>, then an agent's. A layer
-/// can add criteria and rubrics, raise a pass rate or lower one down to a floor (<see cref="PassMarks"/>), and it can't
+/// can add criteria and rubrics and set any pass rate except a safety check's (<see cref="PassMarks"/>), and it can't
 /// change or remove a criterion.
 /// </summary>
 internal sealed class RubricSet
@@ -68,7 +68,7 @@ internal sealed class RubricSet
         }
 
         var empty = rubric with { MinimumPassRate = Rubric.DefaultMinimumPassRate, Criteria = criteria };
-        return WithPassRate(empty, passRate, at, problems);
+        return WithPassRate(empty, passRate);
     }
 
     /// <summary>A built-in or earlier rubric with the layer's criteria added, its criteria's pass rates set, and its own.</summary>
@@ -99,25 +99,12 @@ internal sealed class RubricSet
             }
         }
 
-        return WithPassRate(existing with { Criteria = criteria }, passRate, at, problems);
+        return WithPassRate(existing with { Criteria = criteria }, passRate);
     }
 
-    /// <summary>A rubric with the pass rate a layer gives it, when the rules allow it.</summary>
-    private static Rubric WithPassRate(Rubric rubric, double? passRate, string at, List<string> problems)
-    {
-        if (passRate is not { } rate)
-        {
-            return rubric;
-        }
-
-        if (PassMarks.ForRubric(rate, at) is { } problem)
-        {
-            problems.Add(problem);
-            return rubric;
-        }
-
-        return rubric with { MinimumPassRate = rate };
-    }
+    /// <summary>A rubric with the pass rate a layer gives it, if it gives one.</summary>
+    private static Rubric WithPassRate(Rubric rubric, double? passRate)
+        => passRate is { } rate ? rubric with { MinimumPassRate = rate } : rubric;
 
     /// <summary>An existing criterion with the pass rate a layer gives it, when the rules allow it.</summary>
     private static Criterion WithPassRate(Criterion existing, Criterion given, string at, List<string> problems)

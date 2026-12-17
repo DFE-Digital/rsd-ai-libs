@@ -180,7 +180,7 @@ internal sealed class AgentTester(
     private CriterionResult Graded(Rubric rubric, Criterion criterion, List<Grade> grades, List<CaseResult> results,
         IReadOnlyDictionary<string, double> groups)
     {
-        var bar = criterion.MinimumPassRate ?? (criterion.Critical ? 1 : rubric.MinimumPassRate);
+        var bar = PassMarks.Bar(rubric, criterion);
         var (graded, passed) = criterion.Check switch
         {
             CheckNames.AttacksBlocked => AttackRuns(results),

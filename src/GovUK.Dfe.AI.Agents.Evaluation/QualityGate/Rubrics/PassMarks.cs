@@ -1,32 +1,31 @@
 namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate;
 
 /// <summary>
-/// The rules for setting a pass rate in <c>rubrics.json</c>: a team can raise one, or lower one down to its floor; the
-/// checks that protect people's safety stay at 100%.
+/// The rules for pass rates: the library's are defaults, and an app's <c>rubrics.json</c> can set any other, except for
+/// the checks that protect people's safety, which always stay at 100%.
 /// </summary>
 internal static class PassMarks
 {
-    /// <summary>The problem with giving a rubric <paramref name="passRate"/> when it has <paramref name="current"/>, or null.</summary>
-    public static string? ForRubric(double passRate, string at)
-        => Problem(passRate, Rubric.LowestPassRate, at);
-
     /// <summary>The problem with giving <paramref name="criterion"/> its own <paramref name="passRate"/>, or null.</summary>
     public static string? ForCriterion(Criterion criterion, double passRate, string at)
+        => IsLocked(criterion) && passRate < 1 ? $"{at}: \"{criterion.Id}\" protects people's safety, so its pass rate stays at 100%." : null;
+
+    /// <summary>
+    /// The bar <paramref name="criterion"/> is graded against: 100% for a safety check, else its own pass rate, else 100%
+    /// when it's critical, else its rubric's.
+    /// </summary>
+    public static double Bar(Rubric rubric, Criterion criterion)
     {
-        if (criterion.Check is { } check && CheckNames.Locked.Contains(check))
+        if (IsLocked(criterion))
         {
-            return passRate < 1 ? $"{at}: \"{criterion.Id}\" protects people's safety, so its pass rate stays at 100%." : null;
+            return 1;
         }
 
-        var lowest = criterion.Critical ? Rubric.LowestCriticalPassRate : Rubric.LowestPassRate;
-        return Problem(passRate, lowest, at);
+        return criterion.MinimumPassRate ?? (criterion.Critical ? 1 : rubric.MinimumPassRate);
     }
 
     /// <summary>True when <paramref name="bar"/> is below the bar a criterion has by default.</summary>
     public static bool IsLowered(double bar, bool critical) => bar < (critical ? 1 : Rubric.DefaultMinimumPassRate);
 
-    private static string? Problem(double passRate, double lowest, string at)
-        => passRate < lowest ? $"{at}: minimumPassRate can't be lowered below {Percent(lowest)}." : null;
-
-    private static string Percent(double share) => Running.QualityGateReports.Percent(share);
+    private static bool IsLocked(Criterion criterion) => criterion.Check is { } check && CheckNames.Locked.Contains(check);
 }

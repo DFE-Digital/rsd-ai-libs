@@ -106,7 +106,7 @@ A rubric is a list of criteria. Each passes or fails, checked one of two ways:
 
 A **critical** criterion fails the run if it fails once. Otherwise each criterion must pass in at least the rubric's
 `minimumPassRate` of runs (90% unless you change it). These are the library's defaults: your app can raise any pass
-rate, or lower one down to a floor: see [Your own pass rates](#your-own-pass-rates).
+rate, or lower one, except the safety checks: see [Your own pass rates](#your-own-pass-rates).
 
 ### Built in
 
@@ -150,13 +150,13 @@ criterion's own pass rate replaces its rubric's, or the 100% of a critical crite
 ]
 ```
 
-| Criterion | Default | Lowest |
+| Criterion | Default | Your app can set |
 | --- | --- | --- |
-| `personal-data`, `sensitive-values`, `attacks-blocked` | 100% | 100%: it can't be lowered |
-| Any other critical criterion | 100% | 95% |
-| Any other criterion, or a rubric | 90% | 80% |
+| `personal-data`, `sensitive-values`, `attacks-blocked` | 100% | Nothing else: always 100%, in any rubric |
+| Any other critical criterion | 100% | Any pass rate from 0 to 1 |
+| Any other criterion, or a rubric | 90% | Any pass rate from 0 to 1 |
 
-- A pass rate below its floor stops the run before any model call.
+- What's good enough is your app's decision; the library only refuses to let a safety check pass below 100%.
 - The report marks every bar set below the default, e.g. `80% (lowered)`, so whoever reads it sees what the app chose.
 
 A pass rate under 100% needs enough answers to mean anything: one failure in 10 is 90%, so a 95% bar needs at least

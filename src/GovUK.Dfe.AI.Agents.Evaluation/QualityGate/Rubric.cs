@@ -6,12 +6,6 @@ public sealed record Rubric
     /// <summary>The pass rate a rubric has when none is given.</summary>
     public const double DefaultMinimumPassRate = 0.9;
 
-    /// <summary>The lowest pass rate a rubric, or a criterion that isn't critical, can be given.</summary>
-    public const double LowestPassRate = 0.8;
-
-    /// <summary>The lowest pass rate a critical criterion can be given.</summary>
-    public const double LowestCriticalPassRate = 0.95;
-
     /// <summary>E.g. "accuracy". A built-in rubric's id adds criteria to it.</summary>
     public required string Id { get; init; }
 

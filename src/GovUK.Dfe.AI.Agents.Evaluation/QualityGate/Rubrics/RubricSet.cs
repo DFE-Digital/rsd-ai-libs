@@ -9,8 +9,11 @@ namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate;
 /// </summary>
 internal sealed class RubricSet
 {
-    private static readonly string[] RubricFields = ["id", "minimumPassRate", "signOff", "criteria"];
-    private static readonly string[] CriterionFields = ["id", "check", "judge", "critical", "values", "minimumPassRate", "signOff"];
+    private const string IdField = "id";
+    private const string PassRateField = "minimumPassRate";
+    private const string SignOffField = "signOff";
+    private static readonly string[] RubricFields = [IdField, PassRateField, SignOffField, "criteria"];
+    private static readonly string[] CriterionFields = [IdField, "check", "judge", "critical", "values", PassRateField, SignOffField];
 
     private readonly Dictionary<string, Rubric> _rubrics;
 
@@ -159,7 +162,7 @@ internal sealed class RubricSet
 
         var fields = new JsonFields(json, at, problems, RubricFields);
         fields.RejectUnknown();
-        if (fields.Text("id", required: true) is not { } id)
+        if (fields.Text(IdField, required: true) is not { } id)
         {
             return null;
         }
@@ -170,7 +173,7 @@ internal sealed class RubricSet
             problems.Add($"{at} {id}: the criterion \"{repeated.Key}\" is given twice.");
         }
 
-        return (new Rubric { Id = id, Criteria = criteria, SignOff = fields.Text("signOff") }, fields.Share("minimumPassRate"));
+        return (new Rubric { Id = id, Criteria = criteria, SignOff = fields.Text(SignOffField) }, fields.Share(PassRateField));
     }
 
     private static Criterion? ReadCriterion(JsonNode? item, string at, List<string> problems)
@@ -183,10 +186,10 @@ internal sealed class RubricSet
 
         var fields = new JsonFields(json, at, problems, CriterionFields);
         fields.RejectUnknown();
-        var id = fields.Text("id", required: true);
+        var id = fields.Text(IdField, required: true);
         var check = fields.Text("check");
         var judge = fields.Text("judge");
-        var passRate = fields.Share("minimumPassRate");
+        var passRate = fields.Share(PassRateField);
         if ((check is not null && judge is not null) || (check is null && judge is null && passRate is null))
         {
             problems.Add($"{at} {id}: give a criterion either \"check\" or \"judge\".");
@@ -200,7 +203,7 @@ internal sealed class RubricSet
             Critical = fields.Flag("critical"),
             Values = fields.Texts("values"),
             MinimumPassRate = passRate,
-            SignOff = fields.Text("signOff"),
+            SignOff = fields.Text(SignOffField),
         };
     }
 }

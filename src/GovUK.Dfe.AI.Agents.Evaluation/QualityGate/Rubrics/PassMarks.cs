@@ -28,7 +28,14 @@ internal static class PassMarks
     /// one it had while it stays below <paramref name="normal"/>.
     /// </summary>
     public static string? SignOff(double passRate, double current, double normal, string? given, string? had)
-        => passRate < current ? given : passRate < normal ? had : null;
+    {
+        if (passRate < current)
+        {
+            return given;
+        }
+
+        return passRate < normal ? had : null;
+    }
 
     private static string? Problem(double passRate, double current, double lowest, string? signOff, string at)
     {

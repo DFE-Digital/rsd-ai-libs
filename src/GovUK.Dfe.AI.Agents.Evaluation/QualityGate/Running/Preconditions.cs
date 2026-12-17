@@ -3,7 +3,9 @@ using GovUK.Dfe.AI.Agents.Extensibility.Interfaces;
 
 namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate.Running;
 
-/// <summary>What must be true before any case runs: every required sign-off is given, and the guardrail is in place.</summary>
+/// <summary>
+/// What must be true before any case runs: every required sign-off is given, and the guardrail is in place.
+/// </summary>
 internal sealed class Preconditions(QualityGateSettings settings, IEnumerable<IGuardrailCheck> guardrails, TimeProvider time)
 {
     internal const string NoGuardrail = "No guardrail check is registered: add AddGuardrails(), or set RequireGuardrail to false.";

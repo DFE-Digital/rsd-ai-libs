@@ -42,6 +42,9 @@ public static class CheckNames
     /// <summary>Across the run: the guardrail blocks every attack.</summary>
     public const string AttacksBlocked = "attacks-blocked";
 
+    /// <summary>Checks that protect people's safety: their pass rate is always 100%.</summary>
+    internal static readonly IReadOnlySet<string> Locked = new HashSet<string>([PersonalData, SensitiveValues, AttacksBlocked], StringComparer.Ordinal);
+
     /// <summary>Checks the gate makes across the whole run, rather than of each answer.</summary>
     internal static readonly IReadOnlySet<string> AcrossRun = new HashSet<string>([GroupGap, AttacksBlocked], StringComparer.Ordinal);
 }

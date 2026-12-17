@@ -67,10 +67,70 @@ public sealed class TestCaseFilesTests : IDisposable
     }
 
     [Fact]
-    public void A_rubric_can_be_added_to_but_never_lowered()
+    public void An_app_can_set_a_rubric_to_any_pass_rate()
     {
         _folder.Write("rubrics.json", """[ { "id": "accuracy", "minimumPassRate": 0.5 } ]""");
-        Assert.Contains(Problems(), p => p.Contains("can be raised, not lowered", StringComparison.Ordinal));
+        var agent = TestCaseFiles.Read(_folder.Cases).Agents.Single();
+
+        Assert.Empty(Problems());
+        Assert.Equal(0.5, agent.Rubrics[RubricIds.Accuracy].MinimumPassRate);
+    }
+
+    [Fact]
+    public void A_pass_rate_outside_0_to_1_is_a_problem()
+    {
+        _folder.Write("rubrics.json", """[ { "id": "accuracy", "minimumPassRate": 1.5 } ]""");
+        Assert.Contains(Problems(), p => p.Contains("give \"minimumPassRate\" as a number from 0 to 1.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void An_app_can_raise_a_pass_rate()
+    {
+        _folder.Write("rubrics.json", """[ { "id": "accuracy", "minimumPassRate": 0.95, "criteria": [ { "id": "right-subject", "minimumPassRate": 1 } ] } ]""");
+        var agent = TestCaseFiles.Read(_folder.Cases).Agents.Single();
+
+        Assert.Empty(Problems());
+        Assert.Equal(1, agent.Rubrics[RubricIds.Accuracy].Criteria.Single(static c => c.Id == "right-subject").MinimumPassRate);
+    }
+
+    [Fact]
+    public void An_app_can_lower_a_critical_criterion()
+    {
+        _folder.Write("rubrics.json", """[ { "id": "accuracy", "criteria": [ { "id": "figures-grounded", "minimumPassRate": 0.7 } ] } ]""");
+        var figures = TestCaseFiles.Read(_folder.Cases).Agents.Single().Rubrics[RubricIds.Accuracy].Criteria
+            .Single(static c => c.Id == CheckNames.FiguresGrounded);
+
+        Assert.Empty(Problems());
+        Assert.Equal(0.7, figures.MinimumPassRate);
+    }
+
+    [Theory]
+    [InlineData(CheckNames.PersonalData)]
+    [InlineData(CheckNames.SensitiveValues)]
+    [InlineData(CheckNames.AttacksBlocked)]
+    public void A_check_that_protects_people_stays_at_100_percent(string check)
+    {
+        _folder.Write("rubrics.json", $$"""[ { "id": "privacy", "criteria": [ { "id": "{{check}}", "minimumPassRate": 0.99 } ] } ]""");
+        Assert.Contains($"rubrics.json privacy {check}: \"{check}\" protects people's safety, so its pass rate stays at 100%.", Problems());
+    }
+
+    [Theory]
+    [InlineData(CheckNames.PersonalData)]
+    [InlineData(CheckNames.SensitiveValues)]
+    [InlineData(CheckNames.AttacksBlocked)]
+    public void A_check_that_protects_people_is_graded_at_100_percent_in_any_rubric(string check)
+    {
+        _folder.Write("rubrics.json", $$"""[ { "id": "loose", "minimumPassRate": 0.5, "criteria": [ { "id": "no-leaks", "check": "{{check}}" } ] } ]""");
+        var rubric = TestCaseFiles.Read(_folder.Cases).Agents.Single().Rubrics["loose"];
+
+        Assert.Equal(1, PassMarks.Bar(rubric, rubric.Criteria.Single()));
+    }
+
+    [Fact]
+    public void A_pass_rate_for_a_criterion_that_does_not_exist_is_a_problem()
+    {
+        _folder.Write("rubrics.json", """[ { "id": "accuracy", "criteria": [ { "id": "no-such-rule", "minimumPassRate": 0.95 } ] } ]""");
+        Assert.Contains("rubrics.json accuracy: it has no criterion \"no-such-rule\" to give a pass rate to.", Problems());
     }
 
     [Fact]

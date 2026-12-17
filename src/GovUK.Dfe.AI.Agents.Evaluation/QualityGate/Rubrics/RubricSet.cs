@@ -4,12 +4,15 @@ namespace GovUK.Dfe.AI.Agents.Evaluation.QualityGate;
 
 /// <summary>
 /// Rubrics by id, built up in layers: the built-in ones, then the app's <c>rubrics.json</c>, then an agent's. A layer
-/// can add criteria and rubrics and raise a pass rate; it can't change or remove a criterion, or lower a pass rate.
+/// can add criteria and rubrics and set any pass rate except a safety check's (<see cref="PassMarks"/>), and it can't
+/// change or remove a criterion.
 /// </summary>
 internal sealed class RubricSet
 {
-    private static readonly string[] RubricFields = ["id", "minimumPassRate", "criteria"];
-    private static readonly string[] CriterionFields = ["id", "check", "judge", "critical", "values"];
+    private const string IdField = "id";
+    private const string PassRateField = "minimumPassRate";
+    private static readonly string[] RubricFields = [IdField, PassRateField, "criteria"];
+    private static readonly string[] CriterionFields = [IdField, "check", "judge", "critical", "values", PassRateField];
 
     private readonly Dictionary<string, Rubric> _rubrics;
 
@@ -38,37 +41,93 @@ internal sealed class RubricSet
         {
             if (Read(item, at, problems) is ({ } rubric, var passRate))
             {
+                var where = $"{at} {rubric.Id}";
                 rubrics[rubric.Id] = rubrics.TryGetValue(rubric.Id, out var existing)
-                    ? Extend(existing, rubric, passRate, $"{at} {rubric.Id}", problems)
-                    : rubric with { MinimumPassRate = passRate ?? Rubric.DefaultMinimumPassRate };
+                    ? Extend(existing, rubric, passRate, where, problems)
+                    : Added(rubric, passRate, where, problems);
             }
         }
 
         return new RubricSet(rubrics);
     }
 
-    private static Rubric Extend(Rubric existing, Rubric added, double? passRate, string at, List<string> problems)
+    /// <summary>A rubric the layer adds: its own criteria, each with a check or judge question, and its pass rate.</summary>
+    private static Rubric Added(Rubric rubric, double? passRate, string at, List<string> problems)
     {
-        if (passRate < existing.MinimumPassRate)
+        var criteria = new List<Criterion>();
+        foreach (var criterion in rubric.Criteria)
         {
-            problems.Add($"{at}: minimumPassRate can be raised, not lowered below {existing.MinimumPassRate}.");
-        }
-
-        var criteria = existing.Criteria.ToList();
-        foreach (var criterion in added.Criteria)
-        {
-            if (criteria.Exists(c => string.Equals(c.Id, criterion.Id, StringComparison.Ordinal)))
+            if (IsPassRateOnly(criterion))
             {
-                problems.Add($"{at}: it already has a criterion \"{criterion.Id}\". Criteria can be added, not changed.");
+                problems.Add($"{at}: it has no criterion \"{criterion.Id}\" to give a pass rate to. Give it a \"check\" or \"judge\".");
             }
             else
             {
-                criteria.Add(criterion);
+                criteria.Add(Own(criterion, $"{at} {criterion.Id}", problems));
             }
         }
 
-        return existing with { MinimumPassRate = Math.Max(existing.MinimumPassRate, passRate ?? 0), Criteria = criteria };
+        var empty = rubric with { MinimumPassRate = Rubric.DefaultMinimumPassRate, Criteria = criteria };
+        return WithPassRate(empty, passRate);
     }
+
+    /// <summary>A built-in or earlier rubric with the layer's criteria added, its criteria's pass rates set, and its own.</summary>
+    private static Rubric Extend(Rubric existing, Rubric added, double? passRate, string at, List<string> problems)
+    {
+        var criteria = existing.Criteria.ToList();
+        foreach (var criterion in added.Criteria)
+        {
+            var index = criteria.FindIndex(c => string.Equals(c.Id, criterion.Id, StringComparison.Ordinal));
+            if (IsPassRateOnly(criterion))
+            {
+                if (index < 0)
+                {
+                    problems.Add($"{at}: it has no criterion \"{criterion.Id}\" to give a pass rate to.");
+                }
+                else
+                {
+                    criteria[index] = WithPassRate(criteria[index], criterion, $"{at} {criterion.Id}", problems);
+                }
+            }
+            else if (index >= 0)
+            {
+                problems.Add($"{at}: it already has a criterion \"{criterion.Id}\". Criteria can be added, not changed; give only \"id\" and \"minimumPassRate\" to change its pass rate.");
+            }
+            else
+            {
+                criteria.Add(Own(criterion, $"{at} {criterion.Id}", problems));
+            }
+        }
+
+        return WithPassRate(existing with { Criteria = criteria }, passRate);
+    }
+
+    /// <summary>A rubric with the pass rate a layer gives it, if it gives one.</summary>
+    private static Rubric WithPassRate(Rubric rubric, double? passRate)
+        => passRate is { } rate ? rubric with { MinimumPassRate = rate } : rubric;
+
+    /// <summary>An existing criterion with the pass rate a layer gives it, when the rules allow it.</summary>
+    private static Criterion WithPassRate(Criterion existing, Criterion given, string at, List<string> problems)
+    {
+        var rate = given.MinimumPassRate!.Value;
+        if (PassMarks.ForCriterion(existing, rate, at) is { } problem)
+        {
+            problems.Add(problem);
+            return existing;
+        }
+
+        return existing with { MinimumPassRate = rate };
+    }
+
+    /// <summary>A criterion the layer adds, with its own pass rate when it gives one that the rules allow.</summary>
+    private static Criterion Own(Criterion criterion, string at, List<string> problems)
+    {
+        var plain = criterion with { MinimumPassRate = null };
+        return criterion.MinimumPassRate is null ? plain : WithPassRate(plain, criterion, at, problems);
+    }
+
+    /// <summary>An entry that only sets an existing criterion's pass rate: an id and a pass rate, with no check or question.</summary>
+    private static bool IsPassRateOnly(Criterion criterion) => criterion is { Check: null, Judge: null };
 
     /// <summary>A rubric from a layer, and the pass rate it gives, or null when it gives none.</summary>
     private static (Rubric Rubric, double? PassRate)? Read(JsonNode? item, string at, List<string> problems)
@@ -81,7 +140,7 @@ internal sealed class RubricSet
 
         var fields = new JsonFields(json, at, problems, RubricFields);
         fields.RejectUnknown();
-        if (fields.Text("id", required: true) is not { } id)
+        if (fields.Text(IdField, required: true) is not { } id)
         {
             return null;
         }
@@ -92,7 +151,7 @@ internal sealed class RubricSet
             problems.Add($"{at} {id}: the criterion \"{repeated.Key}\" is given twice.");
         }
 
-        return (new Rubric { Id = id, Criteria = criteria }, fields.Share("minimumPassRate"));
+        return (new Rubric { Id = id, Criteria = criteria }, fields.Share(PassRateField));
     }
 
     private static Criterion? ReadCriterion(JsonNode? item, string at, List<string> problems)
@@ -105,10 +164,11 @@ internal sealed class RubricSet
 
         var fields = new JsonFields(json, at, problems, CriterionFields);
         fields.RejectUnknown();
-        var id = fields.Text("id", required: true);
+        var id = fields.Text(IdField, required: true);
         var check = fields.Text("check");
         var judge = fields.Text("judge");
-        if ((check is null) == (judge is null))
+        var passRate = fields.Share(PassRateField);
+        if ((check is not null && judge is not null) || (check is null && judge is null && passRate is null))
         {
             problems.Add($"{at} {id}: give a criterion either \"check\" or \"judge\".");
         }
@@ -120,6 +180,7 @@ internal sealed class RubricSet
             Judge = judge,
             Critical = fields.Flag("critical"),
             Values = fields.Texts("values"),
+            MinimumPassRate = passRate,
         };
     }
 }

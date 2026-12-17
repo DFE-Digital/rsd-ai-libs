@@ -31,8 +31,13 @@ public sealed record Criterion
     /// <summary>A question about the answer for the judge model, where yes means it passes.</summary>
     public string? Judge { get; init; }
 
-    /// <summary>True: one failure in any run fails the gate.</summary>
+    /// <summary>True: one failure in any run fails the gate, unless <see cref="MinimumPassRate"/> lowers its bar.</summary>
     public bool Critical { get; init; }
+
+    /// <summary>
+    /// Its own pass rate, from 0 to 1, in place of its rubric's (or of 1 for a critical criterion); null to use that.
+    /// </summary>
+    public double? MinimumPassRate { get; init; }
 
     /// <summary>Values for the check, e.g. the headings <c>required-sections</c> looks for.</summary>
     public IReadOnlyList<string> Values { get; init; } = [];
